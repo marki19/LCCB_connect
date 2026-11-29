@@ -46,6 +46,7 @@ configureReanimatedLogger({
 LogBox.ignoreLogs([
   "Response.blob() is using React Native's Blob",
   "The action 'GO_BACK' was not handled by any navigator",
+  "ImageBackground is deprecated and will be removed in a future release",
 ]);
 
 function RouteGuard() {
