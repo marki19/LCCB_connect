@@ -75,7 +75,7 @@ export default function Modal({
         toValue: 1,
         duration: MOTION.base,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: false,
+        useNativeDriver: Platform.OS !== "web",
       }).start();
       return;
     }
@@ -84,7 +84,7 @@ export default function Modal({
       toValue: 0,
       duration: MOTION.fast,
       easing: Easing.in(Easing.cubic),
-      useNativeDriver: false,
+      useNativeDriver: Platform.OS !== "web",
     }).start(({ finished }) => {
       if (finished) setShown(false);
     });

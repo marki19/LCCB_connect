@@ -5,10 +5,10 @@ import {
   Text,
   Pressable,
   StyleSheet,
-  SafeAreaView,
   Animated,
   ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { X, Heart, Eye, Trash2, MessageCircle } from "lucide-react-native";
 import { AppImage } from "../AppImage";
 import { AppVideo } from "../AppVideo";

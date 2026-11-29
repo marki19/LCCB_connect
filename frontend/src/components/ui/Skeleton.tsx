@@ -1,5 +1,5 @@
 import { useEffect, useRef, useMemo } from "react";
-import { Animated, type StyleProp, type ViewStyle } from "react-native";
+import { Animated, Platform, type StyleProp, type ViewStyle } from "react-native";
 import { useTheme } from "../../contexts/ThemeContext";
 import { RADIUS } from "../../lib/tokens";
 
@@ -24,12 +24,12 @@ export function Skeleton({ width = "100%", height = 16, radius = RADIUS.md, styl
         Animated.timing(opacityAnim, {
           toValue: 1,
           duration: 1100,
-          useNativeDriver: false,
+          useNativeDriver: Platform.OS !== "web",
         }),
         Animated.timing(opacityAnim, {
           toValue: 0.55,
           duration: 1100,
-          useNativeDriver: false,
+          useNativeDriver: Platform.OS !== "web",
         }),
       ])
     );

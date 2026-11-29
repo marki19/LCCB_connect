@@ -4,12 +4,12 @@ import {
   Text,
   TextInput,
   ScrollView,
-  SafeAreaView,
   Pressable,
   ActivityIndicator,
   StyleSheet,
   Alert,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { LogOut, Shield, ChevronDown } from "lucide-react-native";
 import { useAuth } from "../src/contexts/AuthContext";

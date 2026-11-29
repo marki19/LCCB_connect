@@ -10,9 +10,9 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   Platform,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 import { AppImage } from "../AppImage";
 

@@ -389,6 +389,11 @@ export default function HomeScreen() {
           <FlatList
             data={posts}
             keyExtractor={(item) => String(item.id)}
+            removeClippedSubviews={Platform.OS === "android"}
+            initialNumToRender={5}
+            maxToRenderPerBatch={5}
+            windowSize={7}
+            updateCellsBatchingPeriod={50}
             onViewableItemsChanged={handleViewableItemsChanged}
             viewabilityConfig={FEED_VIEWABILITY_CONFIG}
             renderItem={({ item, index }) => {

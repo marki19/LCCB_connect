@@ -1,6 +1,7 @@
 import { Stack, useRouter, useSegments } from "expo-router";
 import { useEffect } from "react";
 import { Platform, useWindowDimensions , LogBox } from "react-native";
+import { enableFreeze } from "react-native-screens";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "../src/contexts/AuthContext";
@@ -43,10 +44,17 @@ configureReanimatedLogger({
   level: ReanimatedLogLevel.warn,
   strict: false,
 });
+// Freeze inactive tab/stack screens so background routes don't burn JS thread on Android
+enableFreeze(true);
+
 // Filter deprecation warnings before LogBox
 const _origWarn = console.warn;
 console.warn = (...args: any[]) => {
-  if (typeof args[0] === "string" && args[0].includes("ImageBackground is deprecated")) {
+  if (
+    typeof args[0] === "string" &&
+    (args[0].includes("ImageBackground is deprecated") ||
+      args[0].includes("SafeAreaView has been deprecated"))
+  ) {
     return;
   }
   _origWarn(...args);
@@ -56,6 +64,7 @@ LogBox.ignoreLogs([
   "Response.blob() is using React Native's Blob",
   "The action 'GO_BACK' was not handled by any navigator",
   "ImageBackground is deprecated and will be removed in a future release",
+  "SafeAreaView has been deprecated",
 ]);
 
 function RouteGuard() {

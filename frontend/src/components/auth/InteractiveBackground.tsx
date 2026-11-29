@@ -120,32 +120,32 @@ export default function InteractiveBackground({
     const timers: ReturnType<typeof Animated.loop>[] = [
       Animated.loop(
         Animated.sequence([
-          Animated.timing(floatAnim, { toValue: 1, duration: FLOAT_DURATION / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
-          Animated.timing(floatAnim, { toValue: 0, duration: FLOAT_DURATION / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+          Animated.timing(floatAnim, { toValue: 1, duration: FLOAT_DURATION / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
+          Animated.timing(floatAnim, { toValue: 0, duration: FLOAT_DURATION / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
         ])
       ),
       Animated.loop(
         Animated.sequence([
-          Animated.timing(glowPulse, { toValue: 1, duration: 6000, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }),
-          Animated.timing(glowPulse, { toValue: 0, duration: 6000, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }),
+          Animated.timing(glowPulse, { toValue: 1, duration: 6000, easing: Easing.inOut(Easing.cubic), useNativeDriver: Platform.OS !== "web" }),
+          Animated.timing(glowPulse, { toValue: 0, duration: 6000, easing: Easing.inOut(Easing.cubic), useNativeDriver: Platform.OS !== "web" }),
         ])
       ),
       Animated.loop(
         Animated.sequence([
-          Animated.timing(blob1Phase, { toValue: 1, duration: 8000, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
-          Animated.timing(blob1Phase, { toValue: 0, duration: 8000, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+          Animated.timing(blob1Phase, { toValue: 1, duration: 8000, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
+          Animated.timing(blob1Phase, { toValue: 0, duration: 8000, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
         ])
       ),
       Animated.loop(
         Animated.sequence([
-          Animated.timing(blob2Phase, { toValue: 1, duration: 10500, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
-          Animated.timing(blob2Phase, { toValue: 0, duration: 10500, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+          Animated.timing(blob2Phase, { toValue: 1, duration: 10500, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
+          Animated.timing(blob2Phase, { toValue: 0, duration: 10500, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
         ])
       ),
       Animated.loop(
         Animated.sequence([
-          Animated.timing(blob3Phase, { toValue: 1, duration: 9000, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
-          Animated.timing(blob3Phase, { toValue: 0, duration: 9000, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+          Animated.timing(blob3Phase, { toValue: 1, duration: 9000, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
+          Animated.timing(blob3Phase, { toValue: 0, duration: 9000, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
         ])
       ),
     ];
@@ -193,8 +193,8 @@ export default function InteractiveBackground({
       const duration = 14000 + Math.random() * 8000;
       const loop = Animated.loop(
         Animated.sequence([
-          Animated.timing(y, { toValue: -travel, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
-          Animated.timing(y, { toValue: 0, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+          Animated.timing(y, { toValue: -travel, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
+          Animated.timing(y, { toValue: 0, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
         ])
       );
       loop.start();
@@ -269,8 +269,8 @@ export default function InteractiveBackground({
       if (!el) return null;
       const loop = Animated.loop(
         Animated.sequence([
-          Animated.timing(v, { toValue: 1, duration: (FLOAT_DURATION / el.floatSpeed) / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
-          Animated.timing(v, { toValue: 0, duration: (FLOAT_DURATION / el.floatSpeed) / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+          Animated.timing(v, { toValue: 1, duration: (FLOAT_DURATION / el.floatSpeed) / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
+          Animated.timing(v, { toValue: 0, duration: (FLOAT_DURATION / el.floatSpeed) / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== "web" }),
         ])
       );
       loop.start();
