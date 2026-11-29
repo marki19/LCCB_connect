@@ -12,6 +12,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: Platform.OS === 'web',
+    ...(Platform.OS === 'web' ? { flowType: 'pkce' as const } : {}),
   },
 });
 
