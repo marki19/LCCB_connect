@@ -27,14 +27,18 @@ function IconButton({
   icon: Icon,
   iconColor,
   backgroundColor,
+  borderColor,
   badgeCount = 0,
+  size = 38,
 }: {
   onPress: () => void;
   label: string;
   icon: any;
   iconColor: string;
   backgroundColor: string;
+  borderColor?: string;
   badgeCount?: number;
+  size?: number;
 }) {
   const { colors } = useTheme();
   return (
@@ -42,11 +46,13 @@ function IconButton({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={4}
+      hitSlop={6}
       style={({ pressed, hovered }: any) => ({
-        width: 44,
-        height: 44,
+        width: size,
+        height: size,
         borderRadius: RADIUS.md,
+        borderWidth: 1,
+        borderColor: borderColor ?? colors.line,
         backgroundColor: hovered ? colors.hoverOverlay : backgroundColor,
         alignItems: "center",
         justifyContent: "center",
@@ -55,7 +61,7 @@ function IconButton({
         transform: [{ scale: pressed ? 0.94 : 1 }],
       })}
     >
-      <Icon size={19} color={iconColor} strokeWidth={2.1} />
+      <Icon size={size <= 36 ? 17 : 19} color={iconColor} strokeWidth={2.1} />
       {badgeCount > 0 ? (
         <View
           style={{
@@ -123,7 +129,7 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
           alignItems: "center",
           gap: SPACE.x2,
           minWidth: 0,
-          flexShrink: 1,
+          flexShrink: 0,
           cursor: "pointer",
           opacity: pressed ? 0.75 : 1,
           transform: [{ scale: pressed ? 0.97 : 1 }],
@@ -161,14 +167,15 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
         </Text>
       </Pressable>
 
-      {/* Right: search, find friends, messages */}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.x1 }}>
+      {/* Right: search, find friends, admin/announcements, messages */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: compact ? 6 : SPACE.x2 }}>
         <IconButton
           onPress={() => router.push("/(tabs)/search")}
           label="Search the repository"
           icon={Search}
           iconColor={colors.inkSoft}
           backgroundColor={colors.panelInset}
+          size={compact ? 35 : 38}
         />
         <IconButton
           onPress={() => router.push("/find-friends")}
@@ -176,6 +183,7 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
           icon={UserPlus}
           iconColor={colors.inkSoft}
           backgroundColor={colors.panelInset}
+          size={compact ? 35 : 38}
         />
         {canOpenAdminPanel ? (
           <IconButton
@@ -184,6 +192,8 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
             icon={Megaphone}
             iconColor={colors.brand}
             backgroundColor={colors.brandWash}
+            borderColor={colors.brand + "44"}
+            size={compact ? 35 : 38}
           />
         ) : null}
         <IconButton
@@ -192,7 +202,9 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
           icon={MessageSquare}
           iconColor={colors.brand}
           backgroundColor={colors.brandWash}
+          borderColor={colors.brand + "44"}
           badgeCount={unreadCount}
+          size={compact ? 35 : 38}
         />
       </View>
     </View>
