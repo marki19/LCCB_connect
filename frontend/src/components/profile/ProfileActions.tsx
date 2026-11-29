@@ -44,20 +44,18 @@ export default function ProfileActions({
             onPress={onAddSnap}
             accessibilityRole="button"
             accessibilityLabel="Add a Quick Snap"
-            style={({ pressed, hovered }: any) => [
-              styles.actionBtn,
-              {
-                backgroundColor: colors.brandSolid,
-                cursor: "pointer",
-                opacity: pressed ? 0.8 : hovered ? 0.9 : 1,
-                transform: [{ scale: pressed ? 0.97 : 1 }],
-              },
-            ]}
+            style={({ pressed }: any) => ({
+              cursor: "pointer",
+              opacity: pressed ? 0.85 : 1,
+              transform: [{ scale: pressed ? 0.97 : 1 }],
+            })}
           >
-            <Plus size={16} color={colors.textOnBrandSolid} strokeWidth={2.5} />
-            <Text style={[styles.btnText, { color: colors.textOnBrandSolid }]}>
-              Add a snap
-            </Text>
+            <View style={[styles.actionBtn, { backgroundColor: colors.brandSolid }]}>
+              <Plus size={16} color={colors.textOnBrandSolid} strokeWidth={2.5} />
+              <Text style={[styles.btnText, { color: colors.textOnBrandSolid }]}>
+                Add a snap
+              </Text>
+            </View>
           </Pressable>
         )}
 
@@ -65,20 +63,25 @@ export default function ProfileActions({
           onPress={onEditProfile}
           accessibilityRole="button"
           accessibilityLabel="Edit profile"
-          style={({ pressed, hovered }: any) => [
-            styles.actionBtn,
-            {
-              backgroundColor: colors.surfaceSunken,
-              borderColor: colors.border,
-              borderWidth: 1,
-              cursor: "pointer",
-              opacity: pressed ? 0.8 : hovered ? 0.9 : 1,
-              transform: [{ scale: pressed ? 0.97 : 1 }],
-            },
-          ]}
+          style={({ pressed }: any) => ({
+            cursor: "pointer",
+            opacity: pressed ? 0.8 : 1,
+            transform: [{ scale: pressed ? 0.97 : 1 }],
+          })}
         >
-          <Edit3 size={15} color={colors.ink} strokeWidth={2} />
-          <Text style={[styles.btnText, { color: colors.ink }]}>Edit profile</Text>
+          <View
+            style={[
+              styles.actionBtn,
+              {
+                backgroundColor: colors.surfaceSunken,
+                borderColor: colors.border,
+                borderWidth: 1,
+              },
+            ]}
+          >
+            <Edit3 size={15} color={colors.ink} strokeWidth={2} />
+            <Text style={[styles.btnText, { color: colors.ink }]}>Edit profile</Text>
+          </View>
         </Pressable>
 
         {onMore && (
@@ -86,18 +89,23 @@ export default function ProfileActions({
             onPress={onMore}
             accessibilityRole="button"
             accessibilityLabel="More options"
-            style={({ pressed, hovered }: any) => [
-              styles.iconBtn,
-              {
-                backgroundColor: colors.surfaceSunken,
-                borderColor: colors.border,
-                borderWidth: 1,
-                cursor: "pointer",
-                opacity: pressed ? 0.8 : hovered ? 0.9 : 1,
-              },
-            ]}
+            style={({ pressed }: any) => ({
+              cursor: "pointer",
+              opacity: pressed ? 0.8 : 1,
+            })}
           >
-            <MoreHorizontal size={18} color={colors.ink} />
+            <View
+              style={[
+                styles.iconBtn,
+                {
+                  backgroundColor: colors.surfaceSunken,
+                  borderColor: colors.border,
+                  borderWidth: 1,
+                },
+              ]}
+            >
+              <MoreHorizontal size={18} color={colors.ink} />
+            </View>
           </Pressable>
         )}
       </View>

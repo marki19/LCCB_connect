@@ -71,33 +71,40 @@ export default function ProfileCover({
 
       {/* "Add cover photo" / "Edit cover photo" button for self */}
       {isSelf && (
-        <Pressable
-          onPress={handlePickCover}
-          disabled={uploading}
-          accessibilityRole="button"
-          accessibilityLabel={coverUrl ? "Edit cover photo" : "Add cover photo"}
-          style={({ pressed, hovered }: any) => [
-            styles.coverBtn,
-            {
-              backgroundColor: "rgba(0, 0, 0, 0.7)",
-              borderColor: "rgba(255, 255, 255, 0.2)",
+        <View style={styles.coverBtnPosition}>
+          <Pressable
+            onPress={handlePickCover}
+            disabled={uploading}
+            accessibilityRole="button"
+            accessibilityLabel={coverUrl ? "Edit cover photo" : "Add cover photo"}
+            style={({ pressed }: any) => ({
               cursor: "pointer",
-              opacity: pressed ? 0.8 : hovered ? 0.92 : 1,
+              opacity: pressed ? 0.8 : 1,
               transform: [{ scale: pressed ? 0.96 : 1 }],
-            },
-          ]}
-        >
-          {uploading ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <>
-              <Camera size={16} color="#FFFFFF" strokeWidth={2} />
-              <Text style={styles.coverBtnText}>
-                {coverUrl ? "Edit cover photo" : "Add cover photo"}
-              </Text>
-            </>
-          )}
-        </Pressable>
+            })}
+          >
+            <View
+              style={[
+                styles.coverBtn,
+                {
+                  backgroundColor: "rgba(0, 0, 0, 0.72)",
+                  borderColor: "rgba(255, 255, 255, 0.25)",
+                },
+              ]}
+            >
+              {uploading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Camera size={16} color="#FFFFFF" strokeWidth={2} />
+                  <Text style={styles.coverBtnText}>
+                    {coverUrl ? "Edit cover photo" : "Add cover photo"}
+                  </Text>
+                </>
+              )}
+            </View>
+          </Pressable>
+        </View>
       )}
     </View>
   );
@@ -114,10 +121,13 @@ const styles = StyleSheet.create({
   placeholderGradient: {
     opacity: 0.9,
   },
-  coverBtn: {
+  coverBtnPosition: {
     position: "absolute",
-    bottom: SPACE.x4,
-    right: SPACE.x4,
+    bottom: SPACE.x3,
+    right: SPACE.x3,
+    zIndex: 10,
+  },
+  coverBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,

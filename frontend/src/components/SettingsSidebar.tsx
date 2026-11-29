@@ -308,8 +308,8 @@ export default function SettingsSidebar(props: SettingsSidebarProps) {
           <SectionLabel label="Account & Saved" />
           <MenuItem
             icon={<UserCircle size={20} color={colors.brand} />}
-            label="Edit profile"
-            onPress={() => go("/edit-profile")}
+            label="Profile"
+            onPress={() => go(profile?.id ? `/profile/${profile.id}` : "/(tabs)/profile")}
           />
           <MenuItem
             icon={<Bookmark size={20} color={colors.brand} />}
