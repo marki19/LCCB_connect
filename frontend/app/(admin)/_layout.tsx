@@ -33,7 +33,7 @@ import {
 import { useAuth } from "../../src/contexts/AuthContext";
 import { useTheme } from "../../src/contexts/ThemeContext";
 import { focusRing, RADIUS, sansFamily, SPACE, type ThemeTokens } from "../../src/lib/tokens";
-import { canManageAnnouncements, isSuperAdminRole } from "../../src/lib/roles";
+import { canAccessAdminPanel, isAdminRole, isSuperAdminRole } from "../../src/lib/roles";
 import { setAdminAppPreview } from "../../src/lib/panelMode";
 import { CONSOLE_TEXT } from "../../src/components/admin/consoleTheme";
 
@@ -42,6 +42,8 @@ const MOBILE_TAB_BAR_HEIGHT = 72;
 
 type NavEntry = {
   label: string;
+  /** Shorter label for the compact mobile tab bar. */
+  shortLabel?: string;
   path: string;
   icon: any;
 };
@@ -154,7 +156,7 @@ function MobileTabItem({ icon: Icon, label, active, onPress, colors }: { icon: a
         numberOfLines={1}
         style={{
           fontFamily: sansFamily,
-          fontSize: 10,
+          fontSize: 9.5,
           lineHeight: 12,
           fontWeight: active ? "600" : "500",
           color: active ? colors.navAccent : colors.navText,
@@ -256,7 +258,10 @@ export default function AdminLayout() {
   const { signOut, profile } = useAuth();
   const { colors, preference, cycleTheme } = useTheme();
   const isDesktop = Platform.OS === "web" && width >= 768;
-  const adminUser = canManageAnnouncements(profile?.role);
+  const canSeePanel = canAccessAdminPanel(profile?.role);
+  // Campus-wide tools are backed by /api/admin, which requires admin+. The
+  // server enforces this too; the nav simply avoids dead ends for scoped roles.
+  const canSeeCampusTools = isAdminRole(profile?.role);
   const [collapseOverride, setCollapseOverride] = useState<boolean | null>(null);
   const collapsed = collapseOverride ?? width < 1000;
   const sidebarTargetWidth = collapsed ? 84 : 320;
@@ -292,171 +297,42 @@ export default function AdminLayout() {
   };
 
   const governance: NavEntry[] = [
-    { label: "Overview", path: "/(admin)", icon: LayoutDashboard },
-    { label: "Users", path: "/(admin)/users", icon: Users },
-    { label: "Verification", path: "/(admin)/verification", icon: UserCheck },
-    { label: "Reports and content", path: "/(admin)/content", icon: FileText },
-    { label: "Announcements", path: "/(admin)/announcements", icon: Megaphone },
+    ...(canSeeCampusTools
+      ? [{ label: "Overview", shortLabel: "Home", path: "/(admin)", icon: LayoutDashboard }]
+      : []),
+    ...(canSeeCampusTools
+      ? [{ label: "Users", shortLabel: "Users", path: "/(admin)/users", icon: Users }]
+      : []),
+    { label: "Verification", shortLabel: "Verify", path: "/(admin)/verification", icon: UserCheck },
+    ...(canSeeCampusTools
+      ? [
+          {
+            label: "Reports and content",
+            shortLabel: "Content",
+            path: "/(admin)/content",
+            icon: FileText,
+          },
+        ]
+      : []),
+    { label: "Announcements", shortLabel: "Notices", path: "/(admin)/announcements", icon: Megaphone },
   ];
 
-  const system: NavEntry[] = [
-    { label: "Departments and courses", path: "/(admin)/departments", icon: Building2 },
-  ];
+  const system: NavEntry[] = canSeeCampusTools
+    ? [
+        {
+          label: "Departments and courses",
+          shortLabel: "Catalog",
+          path: "/(admin)/departments",
+          icon: Building2,
+        },
+      ]
+    : [];
 
   if (isSuperAdminRole(profile?.role)) {
-    system.unshift({ label: "Audit log", path: "/(admin)/audit", icon: ScrollText });
+    system.unshift({ label: "Audit log", shortLabel: "Audit", path: "/(admin)/audit", icon: ScrollText });
   }
 
   const allNavItems = [...governance, ...system];
-
-  // Mobile layout with safe-area top bar and horizontally scrollable tab bar
-  if (!isDesktop) {
-    if (!profile) {
-      return (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfacePage }}>
-          <ActivityIndicator accessibilityLabel="Loading" size="large" color={colors.primary} />
-        </View>
-      );
-    }
-
-    if (!adminUser) {
-      return (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfacePage, padding: SPACE.x6 }}>
-          <ShieldCheck size={36} color={colors.primary} />
-          <Text style={{ ...CONSOLE_TEXT.section, marginTop: SPACE.x4, fontSize: 18, color: colors.textPrimary }}>
-            Admin access required
-          </Text>
-          <Pressable
-            onPress={() => {
-              setAdminAppPreview(true);
-              router.replace("/(tabs)/");
-            }}
-            style={{ marginTop: SPACE.x5, borderRadius: RADIUS.pill, backgroundColor: colors.brandSolid, paddingHorizontal: SPACE.x6, paddingVertical: SPACE.x2 }}
-          >
-            <Text style={{ ...CONSOLE_TEXT.strong, fontSize: 13, color: colors.textOnBrandSolid }}>Back to app</Text>
-          </Pressable>
-        </View>
-      );
-    }
-
-    const bottomPad = Math.max(insets.bottom, Platform.OS === "android" ? 12 : 16);
-    const activeItem = allNavItems.find((item) => isActive(item.path)) ?? allNavItems[0];
-
-    return (
-      <View style={{ flex: 1, flexDirection: "column", backgroundColor: colors.surfacePage }}>
-        {/* Mobile Safe-Area Header */}
-        <View
-          style={{
-            paddingTop: Math.max(insets.top, 8) + 6,
-            paddingBottom: 10,
-            paddingHorizontal: SPACE.x4,
-            backgroundColor: colors.navBg,
-            borderBottomWidth: 1,
-            borderBottomColor: colors.navLine,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: SPACE.x2,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.x2, flex: 1, minWidth: 0 }}>
-            <Image
-              source={require("../../assets/images/logo-seal.png")}
-              style={{ width: 26, height: 26 }}
-              resizeMode="contain"
-            />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text numberOfLines={1} style={{ fontFamily: sansFamily, fontSize: 15, fontWeight: "700", color: colors.navTextActive }}>
-                {activeItem.label}
-              </Text>
-              <Text numberOfLines={1} style={{ fontFamily: sansFamily, fontSize: 11, color: colors.navText }}>
-                Admin console
-              </Text>
-            </View>
-          </View>
-
-          <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.x2 }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Cycle theme"
-              onPress={() => void cycleTheme()}
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: RADIUS.sm,
-                backgroundColor: colors.navHoverBg,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <ThemePreferenceIcon size={16} color={colors.navAccent} />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Back to the app"
-              onPress={() => {
-                setAdminAppPreview(true);
-                router.replace("/(tabs)/");
-              }}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 5,
-                paddingHorizontal: SPACE.x3,
-                height: 34,
-                borderRadius: RADIUS.sm,
-                backgroundColor: colors.navHoverBg,
-              }}
-            >
-              <ExternalLink size={14} color={colors.navTextActive} />
-              <Text style={{ fontFamily: sansFamily, fontSize: 12, fontWeight: "600", color: colors.navTextActive }}>
-                App
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Content area */}
-        <View style={{ flex: 1, backgroundColor: colors.surfacePage }}>
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              animation: "fade",
-              contentStyle: { backgroundColor: colors.surfacePage },
-            }}
-          />
-        </View>
-
-        {/* Scrollable Mobile Bottom Tab Bar */}
-        <View
-          style={{
-            backgroundColor: colors.navBg,
-            borderTopWidth: 1,
-            borderTopColor: colors.navLine,
-            paddingBottom: bottomPad,
-            paddingTop: 4,
-          }}
-        >
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 8, gap: 4, alignItems: "center" }}
-          >
-            {allNavItems.map((item) => (
-              <MobileTabItem
-                key={item.path}
-                icon={item.icon}
-                label={item.label}
-                active={isActive(item.path)}
-                onPress={() => router.push(item.path as any)}
-                colors={colors}
-              />
-            ))}
-          </ScrollView>
-        </View>
-      </View>
-    );
-  }
 
   if (!profile) {
     return (
@@ -475,7 +351,7 @@ export default function AdminLayout() {
     );
   }
 
-  if (!adminUser) {
+  if (!canSeePanel) {
     return (
       <View
         style={{
@@ -541,6 +417,134 @@ export default function AdminLayout() {
             Back to the app
           </Text>
         </Pressable>
+      </View>
+    );
+  }
+
+  // Mobile layout: compact console header + role-scoped bottom tab bar.
+  if (!isDesktop) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.surfacePage }}>
+        <View
+          style={{
+            paddingTop: insets.top,
+            backgroundColor: colors.navBg,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.navLine,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: SPACE.x3,
+              paddingHorizontal: SPACE.x4,
+              paddingVertical: SPACE.x2,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: SPACE.x2,
+                flexShrink: 1,
+              }}
+            >
+              <Image
+                source={require("../../assets/images/logo-seal.png")}
+                style={{ width: 28, height: 28 }}
+                resizeMode="contain"
+              />
+              <View style={{ flexShrink: 1 }}>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: sansFamily,
+                    fontSize: 15,
+                    fontWeight: "700",
+                    color: colors.navTextActive,
+                  }}
+                >
+                  Admin console
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{ fontFamily: sansFamily, fontSize: 11, color: colors.navText }}
+                >
+                  {canSeeCampusTools ? "Campus" : "Department"} ·{" "}
+                  {profile.department_name || profile.full_name || "Admin"}
+                </Text>
+              </View>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back to the app"
+              onPress={() => {
+                setAdminAppPreview(true);
+                router.push("/(tabs)/");
+              }}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                borderRadius: RADIUS.sm,
+                backgroundColor: colors.navHoverBg,
+                paddingHorizontal: SPACE.x3,
+                paddingVertical: 7,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <ExternalLink size={14} color={colors.navAccent} />
+              <Text
+                style={{
+                  fontFamily: sansFamily,
+                  fontSize: 12,
+                  fontWeight: "600",
+                  color: colors.navAccent,
+                }}
+              >
+                App
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={{ flex: 1, backgroundColor: colors.surfacePage }}>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              animation: "fade",
+              contentStyle: { backgroundColor: colors.surfacePage },
+            }}
+          />
+        </View>
+
+        <View
+          style={{
+            minHeight: MOBILE_TAB_BAR_HEIGHT,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-around",
+            backgroundColor: colors.navBg,
+            borderTopWidth: 1,
+            borderTopColor: colors.navLine,
+            paddingTop: 4,
+            paddingBottom: Math.max(insets.bottom, 8),
+            paddingHorizontal: 4,
+          }}
+        >
+          {allNavItems.map((item) => (
+            <MobileTabItem
+              key={item.path}
+              icon={item.icon}
+              label={item.shortLabel ?? item.label}
+              active={isActive(item.path)}
+              onPress={() => router.push(item.path as any)}
+              colors={colors}
+            />
+          ))}
+        </View>
       </View>
     );
   }

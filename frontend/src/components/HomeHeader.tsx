@@ -8,10 +8,12 @@ import {
   useWindowDimensions,
   StatusBar,
 } from "react-native";
-import { Search } from "lucide-react-native";
+import { Search, MessageSquare, UserPlus, Megaphone } from "lucide-react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../contexts/ThemeContext";
+import { useAuth } from "../contexts/AuthContext";
+import { canAccessAdminPanel } from "../lib/roles";
 import { elevation, RADIUS, SPACE, TYPE } from "../lib/tokens";
 
 type Props = {
@@ -82,12 +84,14 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { colors } = useTheme();
+  const { profile } = useAuth();
   const isDesktopWeb = Platform.OS === "web" && width >= 768;
   const compact = width < 380;
   const topInset = Math.max(
     insets.top,
     Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0
   );
+  const canOpenAdminPanel = canAccessAdminPanel(profile?.role);
 
   // On desktop web, the top navigation bar is already rendered by _layout.tsx
   if (isDesktopWeb) {
@@ -119,6 +123,7 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
           alignItems: "center",
           gap: SPACE.x2,
           minWidth: 0,
+          flexShrink: 1,
           cursor: "pointer",
           opacity: pressed ? 0.75 : 1,
           transform: [{ scale: pressed ? 0.97 : 1 }],
@@ -156,14 +161,40 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
         </Text>
       </Pressable>
 
-      {/* Right: search only */}
-      <IconButton
-        onPress={() => router.push("/(tabs)/search")}
-        label="Search the repository"
-        icon={Search}
-        iconColor={colors.inkSoft}
-        backgroundColor={colors.panelInset}
-      />
+      {/* Right: search, find friends, messages */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.x1 }}>
+        <IconButton
+          onPress={() => router.push("/(tabs)/search")}
+          label="Search the repository"
+          icon={Search}
+          iconColor={colors.inkSoft}
+          backgroundColor={colors.panelInset}
+        />
+        <IconButton
+          onPress={() => router.push("/find-friends")}
+          label="Find friends"
+          icon={UserPlus}
+          iconColor={colors.inkSoft}
+          backgroundColor={colors.panelInset}
+        />
+        {canOpenAdminPanel ? (
+          <IconButton
+            onPress={() => router.push("/(admin)" as any)}
+            label="Open admin console"
+            icon={Megaphone}
+            iconColor={colors.brand}
+            backgroundColor={colors.brandWash}
+          />
+        ) : null}
+        <IconButton
+          onPress={() => router.push("/(tabs)/messages")}
+          label={unreadCount > 0 ? `Messages, ${unreadCount} unread` : "Open messages"}
+          icon={MessageSquare}
+          iconColor={colors.brand}
+          backgroundColor={colors.brandWash}
+          badgeCount={unreadCount}
+        />
+      </View>
     </View>
   );
 }
