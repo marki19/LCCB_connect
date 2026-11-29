@@ -40,6 +40,7 @@ import { useTheme } from "../../../src/contexts/ThemeContext";
 import { useToast } from "../../../src/contexts/ToastContext";
 import { ThemeTokens } from "../../../src/lib/tokens";
 import ActionDialog from "../../../src/components/admin/ActionDialog";
+import { apiJson } from "../../../src/lib/api";
 import { resolveFileUrl } from "../../../src/lib/files";
 
 type DialogKind = "role" | "suspend" | "unsuspend" | "force" | "delete" | null;
@@ -123,6 +124,8 @@ export default function AdminUserDossierScreen() {
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [selectedRole, setSelectedRole] = useState("");
+  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
+  const [selectedDeptId, setSelectedDeptId] = useState("");
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -130,9 +133,14 @@ export default function AdminUserDossierScreen() {
     setLoading(true);
     setError("");
     try {
-      const data = await getAdminUser(id);
+      const [data, depts] = await Promise.all([
+        getAdminUser(id),
+        apiJson<{ id: string; name: string }[]>("/admin/departments").catch(() => []),
+      ]);
       setTarget(data);
       setSelectedRole(data.role || "");
+      setSelectedDeptId(data.department_id || "");
+      setDepartments(Array.isArray(depts) ? depts : []);
     } catch (e: any) {
       setError(e?.message || "Could not load this account.");
     } finally {
@@ -619,6 +627,74 @@ export default function AdminUserDossierScreen() {
                   </TouchableOpacity>
                 ) : null}
               </View>
+
+              {canManageTarget && departments.length > 0 ? (
+                <View style={{ marginTop: 20, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 20 }}>
+                  <Text style={{ marginBottom: 8, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8, color: colors.textTertiary }}>
+                    Assigned department
+                  </Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                    {departments.map((dept) => {
+                      const active = selectedDeptId === dept.id;
+                      return (
+                        <TouchableOpacity
+                          key={dept.id}
+                          onPress={() => setSelectedDeptId(dept.id)}
+                          style={{
+                            marginBottom: 8,
+                            marginRight: 8,
+                            borderRadius: 9999,
+                            borderWidth: 1,
+                            borderColor: active ? colors.primary : colors.border,
+                            backgroundColor: active ? colors.primarySurface : colors.surface,
+                            paddingHorizontal: 14,
+                            paddingVertical: 7,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: "700",
+                              color: active ? colors.primary : colors.textSecondary,
+                            }}
+                          >
+                            {dept.name}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  <TouchableOpacity
+                    onPress={() =>
+                      void run(
+                        () =>
+                          apiJson(`/users/${target.id}`, {
+                            method: "PUT",
+                            body: JSON.stringify({ department_id: selectedDeptId }),
+                          }),
+                        "Department assigned."
+                      )
+                    }
+                    disabled={busy || !selectedDeptId || selectedDeptId === (target.department_id || "")}
+                    style={{
+                      marginTop: 8,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      alignSelf: "flex-start",
+                      borderRadius: 12,
+                      backgroundColor: colors.primary,
+                      paddingHorizontal: 16,
+                      paddingVertical: 10,
+                      opacity: busy || !selectedDeptId || selectedDeptId === (target.department_id || "") ? 0.45 : 1,
+                    }}
+                  >
+                    <BookOpen size={16} color={colors.textOnPrimary} />
+                    <Text style={{ marginLeft: 8, fontSize: 13, fontWeight: "700", color: colors.textOnPrimary }}>
+                      Save department
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
 
               <View style={{ marginTop: 24, flexDirection: "row", flexWrap: "wrap", gap: 10, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 20 }}>
                 {canManageTarget ? (

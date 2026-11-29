@@ -315,6 +315,9 @@ export default function AdminLayout() {
         ]
       : []),
     { label: "Announcements", shortLabel: "Notices", path: "/(admin)/announcements", icon: Megaphone },
+    ...(!canSeeCampusTools
+      ? [{ label: "Moderation", shortLabel: "Moderate", path: "/(moderation)", icon: ShieldCheck }]
+      : []),
   ];
 
   const system: NavEntry[] = canSeeCampusTools

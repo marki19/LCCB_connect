@@ -301,6 +301,22 @@ export default function ModerationLayout() {
               label="Moderation queue"
               onPress={() => router.push("/(moderation)" as any)}
             />
+            {departmentAdmin ? (
+              <>
+                <NavItem
+                  active={false}
+                  colors={colors}
+                  label="Announcements"
+                  onPress={() => router.push("/(admin)/announcements" as any)}
+                />
+                <NavItem
+                  active={false}
+                  colors={colors}
+                  label="Verification"
+                  onPress={() => router.push("/(admin)/verification" as any)}
+                />
+              </>
+            ) : null}
 
             {departmentAdmin ? (
               <View

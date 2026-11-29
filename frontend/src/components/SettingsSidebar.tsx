@@ -316,7 +316,7 @@ export default function SettingsSidebar(props: SettingsSidebarProps) {
               label={isAdminRole(profile?.role) ? "Admin console" : "Moderation console"}
               onPress={() => {
                 setAdminAppPreview(false);
-                go(isAdminRole(profile?.role) ? "/(admin)" : "/(moderation)");
+                go(isAdminRole(profile?.role) ? "/(admin)" : "/(admin)/announcements");
               }}
             />
           ) : null}

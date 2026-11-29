@@ -177,7 +177,8 @@ export default function AccountPopover({
                   setAdminAppPreview(false);
                   router.push("/(admin)");
                 } else {
-                  router.push("/(moderation)" as any);
+                  setAdminAppPreview(false);
+                  router.push("/(admin)/announcements" as any);
                 }
               }}
             />
