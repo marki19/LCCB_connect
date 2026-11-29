@@ -582,7 +582,7 @@ export default function AdminAnnouncementsScreen() {
               </Text>
             </TouchableOpacity>
 
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, width: isMobile ? "100%" : undefined }}>
               <Bell size={16} color={colors.textTertiary} />
               <Text style={{ fontSize: 12, color: colors.textTertiary }}>Expires</Text>
               <DatePickerField
@@ -592,7 +592,7 @@ export default function AdminAnnouncementsScreen() {
                 onChange={setExpiresAt}
                 placeholder="YYYY-MM-DDTHH:MM"
                 minDate={new Date()}
-                containerStyle={{ width: isMobile ? '100%' : 195 }}
+                containerStyle={isMobile ? { flex: 1, minWidth: 0 } : { width: 195 }}
               />
             </View>
           </View>
@@ -753,7 +753,7 @@ export default function AdminAnnouncementsScreen() {
                             Pinned
                           </Text>
                         </TouchableOpacity>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, width: isMobile ? "100%" : undefined }}>
                           <Calendar size={14} color={colors.textTertiary} />
                           <Text style={{ fontSize: 11, color: colors.textTertiary }}>Expires</Text>
                           <DatePickerField
@@ -762,7 +762,7 @@ export default function AdminAnnouncementsScreen() {
                             value={editExpiresAt}
                             onChange={setEditExpiresAt}
                             placeholder="YYYY-MM-DDTHH:MM"
-                            containerStyle={{ width: isMobile ? '100%' : 180 }}
+                            containerStyle={isMobile ? { flex: 1, minWidth: 0 } : { width: 180 }}
                           />
                         </View>
                       </View>

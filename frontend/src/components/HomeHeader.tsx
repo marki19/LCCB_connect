@@ -8,10 +8,12 @@ import {
   useWindowDimensions,
   StatusBar,
 } from "react-native";
-import { Search } from "lucide-react-native";
+import { Search, MessageSquare, UserPlus, Megaphone } from "lucide-react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../contexts/ThemeContext";
+import { useAuth } from "../contexts/AuthContext";
+import { canAccessAdminPanel } from "../lib/roles";
 import { elevation, RADIUS, SPACE, TYPE } from "../lib/tokens";
 
 type Props = {
@@ -25,14 +27,18 @@ function IconButton({
   icon: Icon,
   iconColor,
   backgroundColor,
+  borderColor,
   badgeCount = 0,
+  size = 38,
 }: {
   onPress: () => void;
   label: string;
   icon: any;
   iconColor: string;
   backgroundColor: string;
+  borderColor?: string;
   badgeCount?: number;
+  size?: number;
 }) {
   const { colors } = useTheme();
   return (
@@ -40,11 +46,13 @@ function IconButton({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={4}
+      hitSlop={6}
       style={({ pressed, hovered }: any) => ({
-        width: 44,
-        height: 44,
+        width: size,
+        height: size,
         borderRadius: RADIUS.md,
+        borderWidth: 1,
+        borderColor: borderColor ?? colors.line,
         backgroundColor: hovered ? colors.hoverOverlay : backgroundColor,
         alignItems: "center",
         justifyContent: "center",
@@ -53,7 +61,7 @@ function IconButton({
         transform: [{ scale: pressed ? 0.94 : 1 }],
       })}
     >
-      <Icon size={19} color={iconColor} strokeWidth={2.1} />
+      <Icon size={size <= 36 ? 17 : 19} color={iconColor} strokeWidth={2.1} />
       {badgeCount > 0 ? (
         <View
           style={{
@@ -82,12 +90,14 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { colors } = useTheme();
+  const { profile } = useAuth();
   const isDesktopWeb = Platform.OS === "web" && width >= 768;
   const compact = width < 380;
   const topInset = Math.max(
     insets.top,
     Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0
   );
+  const canOpenAdminPanel = canAccessAdminPanel(profile?.role);
 
   // On desktop web, the top navigation bar is already rendered by _layout.tsx
   if (isDesktopWeb) {
@@ -119,6 +129,7 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
           alignItems: "center",
           gap: SPACE.x2,
           minWidth: 0,
+          flexShrink: 0,
           cursor: "pointer",
           opacity: pressed ? 0.75 : 1,
           transform: [{ scale: pressed ? 0.97 : 1 }],
@@ -156,14 +167,46 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
         </Text>
       </Pressable>
 
-      {/* Right: search only */}
-      <IconButton
-        onPress={() => router.push("/(tabs)/search")}
-        label="Search the repository"
-        icon={Search}
-        iconColor={colors.inkSoft}
-        backgroundColor={colors.panelInset}
-      />
+      {/* Right: search, find friends, admin/announcements, messages */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: compact ? 6 : SPACE.x2 }}>
+        <IconButton
+          onPress={() => router.push("/(tabs)/search")}
+          label="Search the repository"
+          icon={Search}
+          iconColor={colors.inkSoft}
+          backgroundColor={colors.panelInset}
+          size={compact ? 35 : 38}
+        />
+        <IconButton
+          onPress={() => router.push("/find-friends")}
+          label="Find friends"
+          icon={UserPlus}
+          iconColor={colors.inkSoft}
+          backgroundColor={colors.panelInset}
+          size={compact ? 35 : 38}
+        />
+        {canOpenAdminPanel ? (
+          <IconButton
+            onPress={() => router.push("/(admin)" as any)}
+            label="Open admin console"
+            icon={Megaphone}
+            iconColor={colors.brand}
+            backgroundColor={colors.brandWash}
+            borderColor={colors.brand + "44"}
+            size={compact ? 35 : 38}
+          />
+        ) : null}
+        <IconButton
+          onPress={() => router.push("/(tabs)/messages")}
+          label={unreadCount > 0 ? `Messages, ${unreadCount} unread` : "Open messages"}
+          icon={MessageSquare}
+          iconColor={colors.brand}
+          backgroundColor={colors.brandWash}
+          borderColor={colors.brand + "44"}
+          badgeCount={unreadCount}
+          size={compact ? 35 : 38}
+        />
+      </View>
     </View>
   );
 }

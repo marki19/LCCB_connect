@@ -4,10 +4,9 @@
   "buildCommand": "expo export -p web",
   "outputDirectory": "dist",
   "devCommand": "expo",
-  "cleanUrls": true,
   "rewrites": [
     {
-      "source": "/((?!_expo/|assets/|favicon\\.ico|manifest\\.json|.*\\..*).*)",
+      "source": "/(.*)",
       "destination": "/index.html"
     }
   ]
