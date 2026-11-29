@@ -153,8 +153,12 @@ export default function HomeScreen() {
         : await apiJson<{ peer: any }[]>("/friends?limit=20");
       const list = Array.isArray(rows) ? rows.map((r: any) => r.peer ?? r).filter(Boolean) : [];
       setActivePeers(list.filter((p: any) => p.id !== profile?.id));
-    } catch (e) {
-      console.error("Failed to load peers:", e);
+    } catch (e: any) {
+      if (e?.status === 429) {
+        console.warn("Rate limited loading peers, will retry later.");
+      } else {
+        console.error("Failed to load peers:", e);
+      }
     }
   }, [isGuest, profile]);
 

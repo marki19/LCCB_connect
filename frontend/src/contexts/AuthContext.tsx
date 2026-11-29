@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useTheme } from './ThemeContext';
 import {
   getSession,
@@ -114,6 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const { resetTheme } = useTheme();
   const clearAuthNotice = useCallback(() => setAuthNotice(null), []);
+  const inFlightProfileRef = useRef<{ userId: string; promise: Promise<void> } | null>(null);
 
   const signInAsGuest = async () => {
     // Pure local guest mode: No Supabase user or account needed.
@@ -145,24 +146,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await resetTheme();
   };
 
-  const fetchProfile = async (userId: string) => {
-    setProfileStatus("loading");
-    try {
-      const data = await apiJson<Profile>(`/users/${userId}`);
-      const role = data?.role?.toLowerCase().replace(/[-_]/g, "");
-      if (
-        role === "superadmin" ||
-        role === "admin" ||
-        role === "faculty" ||
-        role === "departmentadmin" ||
-        data?.verification_status === "verified"
-      ) {
-        data.profile_completed = true;
-      }
-      setProfile(data);
-      setProfileStatus("ready");
-      return;
-    } catch (e) {
+  const fetchProfile = (userId: string): Promise<void> => {
+    if (inFlightProfileRef.current?.userId === userId) {
+      return inFlightProfileRef.current.promise;
+    }
+
+    const promise = (async () => {
+      setProfileStatus("loading");
+      try {
+        const data = await apiJson<Profile>(`/users/${userId}`);
+        const role = data?.role?.toLowerCase().replace(/[-_]/g, "");
+        if (
+          role === "superadmin" ||
+          role === "admin" ||
+          role === "faculty" ||
+          role === "departmentadmin" ||
+          data?.verification_status === "verified"
+        ) {
+          data.profile_completed = true;
+        }
+        setProfile(data);
+        setProfileStatus("ready");
+        return;
+      } catch (e) {
       // 404 = the profile is gone. Signup now creates the profile during OTP
       // verification and login refuses profile-less accounts, so this is not a
       // signup in progress: the account was deleted. End the session and say so.
@@ -192,7 +198,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // Other 4xx (except 404/401) = permanent auth/profile error — log with status
+      // 429 = transient rate limit — warn without red LogBox spam
+      if (e instanceof ApiError && e.status === 429) {
+        console.warn("Rate limited fetching profile, please retry shortly.");
+        setProfile(null);
+        setProfileStatus("error");
+        return;
+      }
+
+      // Other 4xx (except 404/401/429) = permanent auth/profile error — log with status
       if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
         console.error(`Profile fetch failed (${e.status}):`, e.message);
         setProfile(null);
@@ -205,6 +219,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfile(null);
       setProfileStatus("error");
     }
+    })().finally(() => {
+      if (inFlightProfileRef.current?.userId === userId) {
+        inFlightProfileRef.current = null;
+      }
+    });
+
+    inFlightProfileRef.current = { userId, promise };
+    return promise;
   };
 
   const refreshProfile = async () => {
