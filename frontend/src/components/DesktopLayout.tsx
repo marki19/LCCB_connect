@@ -97,7 +97,9 @@ export default function DesktopLayout({
         const list = rows.map((r: any) => r.peer ?? r).filter(Boolean);
         setActivePeers(list.filter((p: any) => p.id !== profile?.id));
       } catch (e: any) {
-        if (e?.status !== 401) {
+        if (e?.status === 429) {
+          console.warn("Rate limited loading peers, will retry later.");
+        } else if (e?.status !== 401) {
           console.error("Failed to load peers:", e);
         }
       }

@@ -1,6 +1,7 @@
 import { Stack, useRouter, useSegments } from "expo-router";
 import { useEffect } from "react";
 import { Platform, useWindowDimensions , LogBox } from "react-native";
+import { enableFreeze } from "react-native-screens";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "../src/contexts/AuthContext";
@@ -11,11 +12,13 @@ import { FloatingChatProvider } from "../src/contexts/FloatingChatContext";
 import { SettingsSidebarProvider } from "../src/contexts/SettingsSidebarContext";
 import { FeedFilterProvider } from "../src/contexts/FeedFilterContext";
 import { ToastProvider } from "../src/contexts/ToastContext";
+import { OfflineGate } from "../src/components/ui/OfflineScreen";
 import SettingsSidebar from "../src/components/SettingsSidebar";
 import {
   isAdminRole,
   isModeratorRole,
   isSuspendedProfile,
+  isSchoolEmail,
 } from "../src/lib/roles";
 import {
   isAdminAppPreview,
@@ -42,9 +45,27 @@ configureReanimatedLogger({
   level: ReanimatedLogLevel.warn,
   strict: false,
 });
+// Freeze inactive tab/stack screens so background routes don't burn JS thread on Android
+enableFreeze(true);
+
+// Filter deprecation warnings before LogBox
+const _origWarn = console.warn;
+console.warn = (...args: any[]) => {
+  if (
+    typeof args[0] === "string" &&
+    (args[0].includes("ImageBackground is deprecated") ||
+      args[0].includes("SafeAreaView has been deprecated"))
+  ) {
+    return;
+  }
+  _origWarn(...args);
+};
+
 LogBox.ignoreLogs([
   "Response.blob() is using React Native's Blob",
   "The action 'GO_BACK' was not handled by any navigator",
+  "ImageBackground is deprecated and will be removed in a future release",
+  "SafeAreaView has been deprecated",
 ]);
 
 function RouteGuard() {
@@ -122,7 +143,7 @@ function RouteGuard() {
           router.replace("/pending-review" as any);
         } else if (
           profile?.role === "user" &&
-          (profile.account_kind === "outsider" || (profile.email && !profile.email.endsWith("@lccbonline.edu.ph")))
+          (profile.account_kind === "outsider" || (profile.email && !isSchoolEmail(profile.email)))
         ) {
           router.replace("/guest-declaration" as any);
         } else if (
@@ -147,18 +168,16 @@ function RouteGuard() {
         // branch above may already have sent the admin to the feed. Catch that
         // case unless they explicitly chose "Back to App".
         router.replace("/(admin)/");
-      } else if (isAuthenticated && inAdmin && (!adminUser || !isDesktop)) {
-        // The panel is a desktop console. Never strand a mobile or non-admin
-        // session on a screen it cannot use.
+      } else if (isAuthenticated && inAdmin && !adminUser) {
+        // Non-admin accounts never enter the admin console.
         router.replace("/(tabs)/");
       } else if (
         isAuthenticated &&
         inModeration &&
         profile &&
-        (!moderatorUser || !isDesktop)
+        !moderatorUser
       ) {
-        // The moderation console is also desktop-only and limited to
-        // department admins and above.
+        // Non-moderator accounts never enter the moderation console.
         router.replace("/(tabs)/");
       }
     }, [session, profile, profileStatus, initialized, segments, isGuest, isDesktop, router]);
@@ -214,7 +233,9 @@ export default function RootLayout() {
                 <SettingsSidebarProvider>
                   <FeedFilterProvider>
                     <ToastProvider>
-                      <RouteGuard />
+                      <OfflineGate>
+                        <RouteGuard />
+                      </OfflineGate>
                     </ToastProvider>
                   </FeedFilterProvider>
                 </SettingsSidebarProvider>

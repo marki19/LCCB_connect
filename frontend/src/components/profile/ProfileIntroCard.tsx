@@ -61,28 +61,6 @@ export default function ProfileIntroCard({ userData, isSelf }: ProfileIntroCardP
             </Text>
           </View>
         ) : null}
-
-        {isSelf && (
-          <Pressable
-            onPress={() => router.push("/edit-profile")}
-            accessibilityRole="button"
-            accessibilityLabel="Edit details"
-            style={({ pressed, hovered }: any) => [
-              styles.editDetailsBtn,
-              {
-                backgroundColor: colors.surfaceSunken,
-                borderColor: colors.border,
-                borderWidth: 1,
-                cursor: "pointer",
-                opacity: pressed ? 0.8 : hovered ? 0.92 : 1,
-                transform: [{ scale: pressed ? 0.98 : 1 }],
-              },
-            ]}
-          >
-            <Edit3 size={15} color={colors.ink} />
-            <Text style={[styles.editBtnText, { color: colors.ink }]}>Edit details</Text>
-          </Pressable>
-        )}
       </View>
     </ProfileCard>
   );

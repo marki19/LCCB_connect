@@ -16,6 +16,7 @@ import { RADIUS, SPACE } from "../../lib/tokens";
 interface ProfileActionsProps {
   userData: UserProfileData;
   isSelf: boolean;
+  isDesktop?: boolean;
   onStartChat: () => void;
   onFriendAction: () => void;
   actionBusy: boolean;
@@ -27,6 +28,7 @@ interface ProfileActionsProps {
 export default function ProfileActions({
   userData,
   isSelf,
+  isDesktop = true,
   onStartChat,
   onFriendAction,
   actionBusy,
@@ -35,69 +37,83 @@ export default function ProfileActions({
   onMore,
 }: ProfileActionsProps) {
   const { colors } = useTheme();
+  const stretchBtn = !isDesktop;
 
   if (isSelf) {
     return (
-      <View style={styles.row}>
+      <View style={[styles.row, stretchBtn && { width: "100%", flexWrap: "nowrap" }]}>
         {onAddSnap && (
-          <Pressable
-            onPress={onAddSnap}
-            accessibilityRole="button"
-            accessibilityLabel="Add a Quick Snap"
-            style={({ pressed, hovered }: any) => [
-              styles.actionBtn,
-              {
-                backgroundColor: colors.brandSolid,
+          <View style={stretchBtn ? { flex: 1 } : undefined}>
+            <Pressable
+              onPress={onAddSnap}
+              accessibilityRole="button"
+              accessibilityLabel="Add a Quick Snap"
+              style={({ pressed }: any) => ({
                 cursor: "pointer",
-                opacity: pressed ? 0.8 : hovered ? 0.9 : 1,
+                opacity: pressed ? 0.85 : 1,
                 transform: [{ scale: pressed ? 0.97 : 1 }],
-              },
-            ]}
-          >
-            <Plus size={16} color={colors.textOnBrandSolid} strokeWidth={2.5} />
-            <Text style={[styles.btnText, { color: colors.textOnBrandSolid }]}>
-              Add a snap
-            </Text>
-          </Pressable>
+              })}
+            >
+              <View style={[styles.actionBtn, stretchBtn && { justifyContent: "center" }, { backgroundColor: colors.brandSolid }]}>
+                <Plus size={16} color={colors.textOnBrandSolid} strokeWidth={2.5} />
+                <Text style={[styles.btnText, { color: colors.textOnBrandSolid }]} numberOfLines={1}>
+                  Add a snap
+                </Text>
+              </View>
+            </Pressable>
+          </View>
         )}
 
-        <Pressable
-          onPress={onEditProfile}
-          accessibilityRole="button"
-          accessibilityLabel="Edit profile"
-          style={({ pressed, hovered }: any) => [
-            styles.actionBtn,
-            {
-              backgroundColor: colors.surfaceSunken,
-              borderColor: colors.border,
-              borderWidth: 1,
+        <View style={stretchBtn ? { flex: 1 } : undefined}>
+          <Pressable
+            onPress={onEditProfile}
+            accessibilityRole="button"
+            accessibilityLabel="Edit profile"
+            style={({ pressed }: any) => ({
               cursor: "pointer",
-              opacity: pressed ? 0.8 : hovered ? 0.9 : 1,
+              opacity: pressed ? 0.8 : 1,
               transform: [{ scale: pressed ? 0.97 : 1 }],
-            },
-          ]}
-        >
-          <Edit3 size={15} color={colors.ink} strokeWidth={2} />
-          <Text style={[styles.btnText, { color: colors.ink }]}>Edit profile</Text>
-        </Pressable>
+            })}
+          >
+            <View
+              style={[
+                styles.actionBtn,
+                stretchBtn && { justifyContent: "center" },
+                {
+                  backgroundColor: colors.surfaceSunken,
+                  borderColor: colors.border,
+                  borderWidth: 1,
+                },
+              ]}
+            >
+              <Edit3 size={15} color={colors.ink} strokeWidth={2} />
+              <Text style={[styles.btnText, { color: colors.ink }]} numberOfLines={1}>Edit profile</Text>
+            </View>
+          </Pressable>
+        </View>
 
         {onMore && (
           <Pressable
             onPress={onMore}
             accessibilityRole="button"
             accessibilityLabel="More options"
-            style={({ pressed, hovered }: any) => [
-              styles.iconBtn,
-              {
-                backgroundColor: colors.surfaceSunken,
-                borderColor: colors.border,
-                borderWidth: 1,
-                cursor: "pointer",
-                opacity: pressed ? 0.8 : hovered ? 0.9 : 1,
-              },
-            ]}
+            style={({ pressed }: any) => ({
+              cursor: "pointer",
+              opacity: pressed ? 0.8 : 1,
+            })}
           >
-            <MoreHorizontal size={18} color={colors.ink} />
+            <View
+              style={[
+                styles.iconBtn,
+                {
+                  backgroundColor: colors.surfaceSunken,
+                  borderColor: colors.border,
+                  borderWidth: 1,
+                },
+              ]}
+            >
+              <MoreHorizontal size={18} color={colors.ink} />
+            </View>
           </Pressable>
         )}
       </View>

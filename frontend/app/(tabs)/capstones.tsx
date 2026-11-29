@@ -11,7 +11,9 @@ import {
   Platform,
   useWindowDimensions,
   StyleSheet,
+  StatusBar,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   GraduationCap,
   Search as SearchIcon,
@@ -27,12 +29,18 @@ import { apiFetch, getThesisFileUrl } from "../../src/lib/api";
 import { fetchDepartments } from "../../src/lib/catalog";
 import type { Department } from "../../src/types";
 import { RADIUS, SPACE } from "../../src/lib/tokens";
+import { FeedSkeletonList } from "../../src/components/ui/SkeletonLoaders";
 
 export default function CapstonesScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const isDesktop = Platform.OS === "web" && width >= 768;
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0
+  );
 
   const [theses, setTheses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -186,7 +194,16 @@ export default function CapstonesScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.surfacePage }]}>
       {/* Header Banner */}
-      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.surface,
+            borderBottomColor: colors.border,
+            paddingTop: isDesktop ? 16 : topInset + 12,
+          },
+        ]}
+      >
         <View style={styles.headerTitleRow}>
           <View style={[styles.headerIconCircle, { backgroundColor: colors.surfaceSunken }]}>
             <GraduationCap size={24} color={colors.action} />
@@ -291,11 +308,8 @@ export default function CapstonesScreen() {
 
       {/* Main List */}
       {loading && !refreshing ? (
-        <View style={styles.centerLoading}>
-          <ActivityIndicator size="large" color={colors.action} />
-          <Text style={[styles.loadingText, { color: colors.textTertiary }]}>
-            Loading capstones...
-          </Text>
+        <View style={{ flex: 1, paddingTop: SPACE.x2 }}>
+          <FeedSkeletonList count={4} />
         </View>
       ) : (
         <FlatList

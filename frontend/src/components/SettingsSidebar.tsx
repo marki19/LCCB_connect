@@ -10,6 +10,7 @@ import {
   useWindowDimensions,
   Linking,
   Alert,
+  StatusBar,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -32,6 +33,8 @@ import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { useSettingsSidebar } from "../contexts/SettingsSidebarContext";
 import { elevation, focusRing, SPACE, TYPE } from "../lib/tokens";
+import { isAdminRole, isDepartmentAdminRole } from "../lib/roles";
+import { setAdminAppPreview } from "../lib/panelMode";
 import SecuritySettingsModal from "./settings/SecuritySettingsModal";
 import Avatar from "./Avatar";
 
@@ -67,12 +70,8 @@ function MenuItem({ icon, label, danger, onPress }: MenuItemProps) {
       accessibilityLabel={label}
       style={({ pressed }: any) => [
         {
-          flexDirection: "row",
-          alignItems: "center",
+          alignSelf: "stretch",
           minHeight: 46,
-          paddingVertical: SPACE.x2,
-          paddingHorizontal: SPACE.x4,
-          gap: SPACE.x3,
           cursor: "pointer",
           backgroundColor: pressed
             ? colors.hoverOverlay
@@ -84,18 +83,30 @@ function MenuItem({ icon, label, danger, onPress }: MenuItemProps) {
         focusRing(colors, focused),
       ]}
     >
-      {icon}
-      <Text
+      <View
         style={{
-          flex: 1,
-          ...TYPE.bodyStrong,
-          fontWeight: "500",
-          color: danger ? colors.destructive : colors.ink,
+          flexDirection: "row",
+          alignItems: "center",
+          paddingVertical: SPACE.x2,
+          paddingHorizontal: SPACE.x4,
+          gap: SPACE.x3,
         }}
       >
-        {label}
-      </Text>
-      {!danger && <ChevronRight size={16} color={colors.inkFaint} />}
+        {icon}
+        <Text
+          numberOfLines={1}
+          style={{
+            flex: 1,
+            flexShrink: 1,
+            ...TYPE.bodyStrong,
+            fontWeight: "500",
+            color: danger ? colors.destructive : colors.ink,
+          }}
+        >
+          {label}
+        </Text>
+        {!danger && <ChevronRight size={16} color={colors.inkFaint} />}
+      </View>
     </Pressable>
   );
 }
@@ -124,6 +135,10 @@ export default function SettingsSidebar(props: SettingsSidebarProps) {
   const onClose = props.onClose || sidebarContext.closeSettingsSidebar;
 
   const insets = useSafeAreaInsets();
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0
+  );
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { colors } = useTheme();
@@ -207,60 +222,68 @@ export default function SettingsSidebar(props: SettingsSidebarProps) {
           ...elevation("lg", colors),
         }}
       >
-        {/* Profile header */}
+        {/* Streamlined Profile Header on panel background */}
         <View
           style={{
-            position: "relative",
-            overflow: "hidden",
-            paddingTop: insets.top + SPACE.x3,
+            paddingTop: topInset + SPACE.x3,
             paddingHorizontal: SPACE.x4,
-            paddingBottom: SPACE.x5,
-            backgroundColor: colors.brandSolid,
+            paddingBottom: SPACE.x3,
             borderBottomWidth: 1,
-            borderBottomColor: colors.heroLine,
+            borderBottomColor: colors.line,
           }}
         >
-          {/* Soft brand blooms — mirrors the profile hero band so the drawer
-              reads as part of the same family rather than a flat blue bar. */}
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              width: 220,
-              height: 220,
-              borderRadius: 110,
-              backgroundColor: colors.heroGlow,
-              opacity: 0.22,
-              top: -120,
-              right: -70,
-            }}
-          />
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              width: 150,
-              height: 150,
-              borderRadius: 75,
-              backgroundColor: colors.accentBright,
-              opacity: 0.12,
-              bottom: -100,
-              left: -40,
-            }}
-          />
-
-          {/* Context row: names the drawer, keeps the close button in reach */}
           <View
             style={{
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              marginBottom: SPACE.x4,
+              gap: SPACE.x3,
             }}
           >
-            <Text style={{ ...TYPE.micro, color: colors.heroTextMuted }}>
-              Settings &amp; privacy
-            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="View your profile"
+              onPress={() => {
+                if (profile?.id) {
+                  go(`/profile/${profile.id}`);
+                } else {
+                  go("/(tabs)/profile");
+                }
+              }}
+              style={({ pressed }) => ({
+                flex: 1,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: SPACE.x3,
+                }}
+              >
+                <Avatar
+                  name={displayName}
+                  avatarUrl={profile?.avatar_url}
+                  size={42}
+                />
+                <View style={{ flex: 1, flexShrink: 1 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{ ...TYPE.bodyStrong, color: colors.ink, fontWeight: "700" }}
+                  >
+                    {displayName}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{ ...TYPE.caption, color: colors.inkSoft, marginTop: 1 }}
+                  >
+                    {profile?.department_name || "No department"} · {profile?.year_level || "—"}
+                  </Text>
+                </View>
+              </View>
+            </Pressable>
+
             <Pressable
               onPress={onClose}
               accessibilityRole="button"
@@ -271,67 +294,13 @@ export default function SettingsSidebar(props: SettingsSidebarProps) {
                 borderRadius: 17,
                 alignItems: "center",
                 justifyContent: "center",
-                backgroundColor: colors.heroLine,
-                borderWidth: 1,
-                borderColor: colors.heroLine,
+                backgroundColor: colors.surfaceSunken,
                 opacity: pressed ? 0.7 : 1,
               })}
             >
-              <X size={18} color={colors.heroText} />
+              <X size={18} color={colors.ink} />
             </Pressable>
           </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="View your profile"
-            onPress={() => {
-              if (profile?.id) {
-                go(`/profile/${profile.id}`);
-              } else {
-                go("/(tabs)/profile");
-              }
-            }}
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              gap: SPACE.x3,
-              opacity: pressed ? 0.8 : 1,
-            })}
-          >
-            <View
-              style={{
-                width: 62,
-                height: 62,
-                borderRadius: 31,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: colors.heroLine,
-                borderWidth: 1,
-                borderColor: colors.heroLine,
-              }}
-            >
-              <Avatar
-                name={displayName}
-                avatarUrl={profile?.avatar_url}
-                size={54}
-              />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text
-                numberOfLines={1}
-                style={{ ...TYPE.title, color: colors.heroText, fontWeight: "700" }}
-              >
-                {displayName}
-              </Text>
-              <Text
-                numberOfLines={1}
-                style={{ ...TYPE.caption, color: colors.heroTextMuted, marginTop: 2 }}
-              >
-                {profile?.department_name || "No department"} · {profile?.year_level || "—"}
-              </Text>
-            </View>
-            <ChevronRight size={18} color={colors.heroTextMuted} />
-          </Pressable>
         </View>
 
         <ScrollView
@@ -339,10 +308,20 @@ export default function SettingsSidebar(props: SettingsSidebarProps) {
           contentContainerStyle={{ paddingBottom: insets.bottom + SPACE.x5 }}
         >
           <SectionLabel label="Account & Saved" />
+          {(isAdminRole(profile?.role) || isDepartmentAdminRole(profile?.role)) ? (
+            <MenuItem
+              icon={<Shield size={20} color={colors.brand} />}
+              label={isAdminRole(profile?.role) ? "Admin console" : "Moderation console"}
+              onPress={() => {
+                setAdminAppPreview(false);
+                go(isAdminRole(profile?.role) ? "/(admin)" : "/(moderation)");
+              }}
+            />
+          ) : null}
           <MenuItem
             icon={<UserCircle size={20} color={colors.brand} />}
-            label="Edit profile"
-            onPress={() => go("/edit-profile")}
+            label="Profile"
+            onPress={() => go(profile?.id ? `/profile/${profile.id}` : "/(tabs)/profile")}
           />
           <MenuItem
             icon={<Bookmark size={20} color={colors.brand} />}

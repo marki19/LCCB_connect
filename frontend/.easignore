@@ -45,3 +45,18 @@ session.json
 temp_status.json
 *.tmp.*
 *.tmp
+
+# Environment variables (defined securely in eas.json or EAS secrets)
+.env
+.env.*
+!.env.example
+
+# Native generated directories (Continuous Native Generation)
+android/
+ios/
+
+# Generated native build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/.cxx/

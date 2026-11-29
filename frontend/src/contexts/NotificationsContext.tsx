@@ -119,8 +119,13 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
         setNotifications(list);
         setUnreadCount(unread);
       })
-      .catch((err) => {
-        if (!cancelled) console.error("Failed to load notifications:", err);
+      .catch((err: any) => {
+        if (cancelled) return;
+        if (err?.status === 429) {
+          console.warn("Rate limited loading notifications, will retry later.");
+        } else {
+          console.error("Failed to load notifications:", err);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

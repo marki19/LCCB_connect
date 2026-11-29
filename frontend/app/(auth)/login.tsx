@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, type ComponentRef } from "react";
 import { Pressable, Text, View, TextInput, Platform, ActivityIndicator } from "react-native";
 import { Link, useRouter, useLocalSearchParams } from "expo-router";
-import { AtSign, Eye, EyeOff, KeyRound, Lock, ShieldCheck } from "lucide-react-native";
+import { AtSign, Eye, EyeOff, Globe, KeyRound, Lock, ShieldCheck } from "lucide-react-native";
 import { useAuth } from "../../src/contexts/AuthContext";
 import { useTheme } from "../../src/contexts/ThemeContext";
 import { supabase } from "../../src/lib/supabase";
@@ -19,6 +19,7 @@ import Alert from "../../src/components/ui/Alert";
 import Button from "../../src/components/ui/Button";
 import TextField from "../../src/components/ui/TextField";
 import GoogleIcon from "../../src/components/icons/GoogleIcon";
+import { GoogleSignin } from "../../src/lib/googleAuth";
 import { RADIUS, SPACE } from "../../src/lib/tokens";
 
 function Divider() {
@@ -137,8 +138,8 @@ export default function LoginScreen() {
           searchParams.get("error");
 
         if (oauthError) {
-          await supabase.auth.signOut().catch(() => {});
-          await clearSession().catch(() => {});
+          await supabase.auth.signOut().catch(() => { });
+          await clearSession().catch(() => { });
           if (active) {
             setIsOAuthReturning(false);
             setGeneralError("Google sign-in was cancelled or failed. Please try again.");
@@ -180,7 +181,7 @@ export default function LoginScreen() {
                 if (data?.session?.access_token) {
                   finish(data.session.access_token);
                 }
-              } catch {}
+              } catch { }
             }, 250);
           });
         }
@@ -223,7 +224,7 @@ export default function LoginScreen() {
           return;
         } else {
           // No access token received - OAuth did not produce a session
-          await supabase.auth.signOut().catch(() => {});
+          await supabase.auth.signOut().catch(() => { });
           if (active) {
             setIsOAuthReturning(false);
             setGeneralError("Google sign-in was cancelled or failed. Please try again.");
@@ -231,7 +232,7 @@ export default function LoginScreen() {
         }
       } catch (err: any) {
         // Sign out of Supabase client on error (e.g. personal email rejected)
-        await supabase.auth.signOut().catch(() => {});
+        await supabase.auth.signOut().catch(() => { });
         if (active) {
           setIsOAuthReturning(false);
           setGeneralError(err?.message || "Google sign-in failed. Please try again.");
@@ -258,14 +259,16 @@ export default function LoginScreen() {
     try {
       if (Platform.OS === "web") {
         // Clear any existing session first so previous accounts don't bleed into new sign-in
-        await clearSession().catch(() => {});
-        await supabase.auth.signOut().catch(() => {});
+        await clearSession().catch(() => { });
+        await supabase.auth.signOut().catch(() => { });
 
         if (typeof window !== "undefined") {
+          window.localStorage?.removeItem("lccb_auth_session");
+          window.sessionStorage?.clear();
           window.sessionStorage?.setItem("oauth_google_pending", "true");
         }
         const redirectUri =
-          typeof window !== "undefined" ? `${window.location.origin}/(auth)/login` : undefined;
+          typeof window !== "undefined" ? `${window.location.origin}/login` : undefined;
         const { error } = await supabase.auth.signInWithOAuth({
           provider: "google",
           options: {
@@ -284,17 +287,24 @@ export default function LoginScreen() {
         return;
       }
 
-      // Dynamic import to avoid breaking Expo Go (requires dev build)
-      const { GoogleSignin } = await import("@react-native-google-signin/google-signin");
-
+      // Native Google Sign-In
+      console.log("[GoogleAuth] Initializing Google Sign-In...");
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      console.log("[GoogleAuth] Play Services check passed.");
 
+      const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+      if (!webClientId) {
+        throw new Error("Missing EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID configuration");
+      }
+
+      console.log("[GoogleAuth] Configuring with webClientId:", webClientId);
       GoogleSignin.configure({
-        webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
-        offlineAccess: true,
+        webClientId,
       });
 
+      console.log("[GoogleAuth] Calling GoogleSignin.signIn()...");
       const response = await GoogleSignin.signIn();
+      console.log("[GoogleAuth] signIn response:", JSON.stringify(response));
 
       if (response.type !== "success" || !response.data?.idToken) {
         throw new Error("No ID token received from Google");
@@ -314,6 +324,7 @@ export default function LoginScreen() {
         return;
       }
     } catch (err: any) {
+      console.error("[GoogleAuthError]", err, "code:", err?.code, "message:", err?.message);
       if (err.code === "SIGN_IN_CANCELLED") {
         setLoading(false);
         return;
@@ -436,9 +447,9 @@ export default function LoginScreen() {
   );
 
   return (
-    <AuthScaffold 
-      title="Welcome back!" 
-      subtitle="Sign in to LCCB Connect" 
+    <AuthScaffold
+      title="Welcome back!"
+      subtitle="Sign in to LCCB Connect"
       footer={footer}
       backgroundIntensity="high"
     >
@@ -564,15 +575,6 @@ export default function LoginScreen() {
             }
           />
 
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel="Forgot password"
-            onPress={() => router.push("/(auth)/forgot-password")}
-            style={({ pressed }) => ({ alignSelf: "flex-end", marginTop: -SPACE.x2, marginBottom: SPACE.x5, opacity: pressed ? 0.6 : 1 })}
-          >
-            <Text style={{ color: colors.primary, fontWeight: "600", fontSize: 13 }}>Forgot password?</Text>
-          </Pressable>
-
           <Button
             label={loading ? "Signing in..." : "Sign in"}
             onPress={() => void signInWithEmail()}
@@ -582,27 +584,60 @@ export default function LoginScreen() {
             size="lg"
           />
 
+          <View
+            style={{
+              width: "100%",
+              alignItems: "flex-end",
+              marginTop: SPACE.x4,
+            }}
+          >
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Forgot password"
+              onPress={() => router.push("/(auth)/forgot-password")}
+              hitSlop={8}
+              style={({ pressed }) => ({
+                paddingVertical: SPACE.x1,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <Text
+                style={{
+                  color: colors.primary,
+                  fontWeight: "600",
+                  fontSize: 13,
+                  textAlign: "right",
+                }}
+              >
+                Forgot password?
+              </Text>
+            </Pressable>
+          </View>
+
           <Divider />
 
+          {/* Dedicated Branded Google Button */}
           <Button
             label="Continue with Google"
-            variant="secondary"
             icon={GoogleIcon}
+            variant="secondary"
+            size="lg"
+            fullWidth
             onPress={() => void signInWithGoogleHandler()}
             disabled={loading}
-            fullWidth
-            size="lg"
           />
 
           <View style={{ height: SPACE.x3 }} />
 
+          {/* Styled Guest Button */}
           <Button
             label="Explore as guest"
-            variant="ghost"
+            icon={Globe}
+            variant="secondary"
+            size="lg"
+            fullWidth
             onPress={signInAsGuest}
             disabled={loading}
-            fullWidth
-            size="lg"
           />
         </View>
       )}

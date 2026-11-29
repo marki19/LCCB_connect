@@ -15,6 +15,8 @@ pnpm-debug.log*
 *.env
 */.env
 */.env.*
+google-services.json
+*/google-services.json
 
 # ...but the template holds no secrets and must be tracked (documents required vars).
 !.env.example

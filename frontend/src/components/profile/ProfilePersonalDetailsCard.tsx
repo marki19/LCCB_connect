@@ -53,20 +53,25 @@ export default function ProfilePersonalDetailsCard({
               onPress={() => router.push("/edit-profile")}
               accessibilityRole="button"
               accessibilityLabel="Add personal details"
-              style={({ pressed, hovered }: any) => [
-                styles.addPromptBtn,
-                {
-                  backgroundColor: colors.surfaceSunken,
-                  borderColor: colors.border,
-                  cursor: "pointer",
-                  opacity: pressed ? 0.75 : hovered ? 0.9 : 1,
-                },
-              ]}
+              style={({ pressed }: any) => ({
+                cursor: "pointer",
+                opacity: pressed ? 0.75 : 1,
+              })}
             >
-              <Plus size={15} color={colors.brand} />
-              <Text style={[styles.addPromptText, { color: colors.brand }]}>
-                Add relationship & gender
-              </Text>
+              <View
+                style={[
+                  styles.addPromptBtn,
+                  {
+                    backgroundColor: colors.surfaceSunken,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Plus size={15} color={colors.brand} />
+                <Text style={[styles.addPromptText, { color: colors.brand }]}>
+                  Add relationship & gender
+                </Text>
+              </View>
             </Pressable>
           ) : (
             <Text style={[styles.detailText, { color: colors.inkFaint, fontStyle: "italic" }]}>

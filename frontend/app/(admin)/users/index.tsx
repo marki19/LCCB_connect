@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
@@ -26,6 +26,8 @@ import PageHeader from "../../../src/components/admin/PageHeader";
 import DataTable from "../../../src/components/admin/DataTable";
 import StatusBadge from "../../../src/components/admin/StatusBadge";
 import EmptyState from "../../../src/components/admin/EmptyState";
+import PaginationBar from "../../../src/components/admin/PaginationBar";
+import { useCursorPagination } from "../../../src/lib/useCursorPagination";
 
 const ROLE_OPTIONS = [
   { value: "", label: "All roles" },
@@ -117,19 +119,14 @@ function Chip({
 export default function AdminUsersScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [total, setTotal] = useState(0);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState("");
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [departments, setDepartments] = useState<Department[]>([]);
-  const requestRef = useRef(0);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQ(q.trim()), 250);
@@ -148,60 +145,47 @@ export default function AdminUsersScreen() {
     };
   }, []);
 
-  const fetchUsers = useCallback(
-    async (nextCursor: string | null, append: boolean) => {
-      const requestId = ++requestRef.current;
-      await Promise.resolve();
-      if (append) setLoadingMore(true);
-      else {
-        setLoading(true);
-        setUsers([]);
-      }
-      setError("");
-      try {
-        const page = await listAdminUsers({
-          q: debouncedQ || undefined,
-          role: role || undefined,
-          status: status || undefined,
-          department_id: departmentId || undefined,
-          limit: 25,
-          cursor: nextCursor,
-        });
-        if (requestId !== requestRef.current) return;
-        setUsers((current) => (append ? [...current, ...page.items] : page.items));
-        setTotal(page.total);
-        setCursor(page.next_cursor);
-      } catch (e: any) {
-        if (requestId !== requestRef.current) return;
-        setError(e?.message || "Could not load users.");
-      } finally {
-        if (requestId === requestRef.current) {
-          setLoading(false);
-          setLoadingMore(false);
-        }
-      }
-    },
-    [debouncedQ, role, status, departmentId]
+  const {
+    items: users,
+    total,
+    page,
+    pageSize,
+    totalPages,
+    hasPrev,
+    hasNext,
+    loading,
+    error,
+    goNext,
+    goPrev,
+    goFirst,
+    refresh,
+  } = useCursorPagination<AdminUser>(
+    (cursor) =>
+      listAdminUsers({
+        q: debouncedQ || undefined,
+        role: role || undefined,
+        status: status || undefined,
+        department_id: departmentId || undefined,
+        limit: 25,
+        cursor,
+      }),
+    [debouncedQ, role, status, departmentId],
+    25
   );
-
-  useEffect(() => {
-    const timer = setTimeout(() => void fetchUsers(null, false), 0);
-    return () => clearTimeout(timer);
-  }, [fetchUsers]);
 
   const hasFilters = !!(q || role || status || departmentId);
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.surfacePage }}
-      contentContainerStyle={{ padding: 32 }}
+      contentContainerStyle={{ padding: isMobile ? 16 : 32 }}
       showsVerticalScrollIndicator={false}
     >
       <PageHeader
         eyebrow="Admin console"
         title="Users"
         description="Profiles, roles and account sanctions. Every change is recorded in the audit log."
-        onRefresh={() => void fetchUsers(null, false)}
+        onRefresh={refresh}
         refreshing={loading}
       />
 
@@ -472,29 +456,19 @@ export default function AdminUsersScreen() {
         }}
       />
 
-      {cursor ? (
-        <TouchableOpacity
-          onPress={() => void fetchUsers(cursor, true)}
-          disabled={loadingMore}
-          style={{
-            marginTop: 16,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.surface,
-            paddingVertical: 12,
-          }}
-        >
-          {loadingMore ? (
-            <ActivityIndicator accessibilityLabel="Loading" size="small" color={colors.primary} />
-          ) : (
-            <Text style={{ fontSize: 13, fontWeight: "700", color: colors.textSecondary }}>Load more</Text>
-          )}
-        </TouchableOpacity>
-      ) : null}
+      <PaginationBar
+        page={page}
+        pageSize={pageSize}
+        itemCount={users.length}
+        total={total}
+        totalPages={totalPages}
+        hasPrev={hasPrev}
+        hasNext={hasNext}
+        loading={loading}
+        onFirst={goFirst}
+        onPrev={goPrev}
+        onNext={goNext}
+      />
     </ScrollView>
   );
 }

@@ -16,3 +16,8 @@ paths = [
   # Lockfiles carry integrity hashes, not credentials.
   '''package-lock\.json''',
 ]
+
+regexes = [
+  # Supabase public anon key is safe for client-side inclusion
+  '''sb_publishable_[A-Za-z0-9_-]+''',
+]

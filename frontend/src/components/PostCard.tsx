@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useMemo } from "react";
+import { memo, useState, useRef, useCallback, useMemo } from "react";
 import { View, Text, TouchableOpacity, Pressable, Linking, Alert, Animated, Platform, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import { Heart, MessageCircle, Share2, ExternalLink, Globe, Users, UserCheck, Lock, MoreVertical, Building2, Megaphone } from "lucide-react-native";
 import { useRouter } from "expo-router";
@@ -97,7 +97,7 @@ function VisibilityBadge({ visibility }: { visibility: string }) {
   );
 }
 
-export default function PostCard({
+function PostCard({
   post,
   onDeleted,
   style,
@@ -659,3 +659,5 @@ export default function PostCard({
   </>
   );
 }
+
+export default memo(PostCard);

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, View, Text, SafeAreaView, Pressable, StyleSheet } from "react-native";
+import { ScrollView, View, Text, Pressable, StyleSheet, ActivityIndicator } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { ChevronRight } from "lucide-react-native";
+import { ChevronRight, ArrowLeft } from "lucide-react-native";
 import { useAuth } from "../src/contexts/AuthContext";
 import { useTheme } from "../src/contexts/ThemeContext";
 import { useToast } from "../src/contexts/ToastContext";
 import { apiJson, ApiError } from "../src/lib/api";
 import { RADIUS, SPACE, TYPE } from "../src/lib/tokens";
+import { isSchoolEmail } from "../src/lib/roles";
 import Button from "../src/components/ui/Button";
 import Card from "../src/components/ui/Card";
 import Modal from "../src/components/ui/Modal";
@@ -49,12 +51,12 @@ interface MineResponse {
 
 type Notice = { title: string; message: string };
 
-/** The onboarding choices, in the order the picker shows them. */
+/** The onboarding choices, in the order the picker shows them.
+ * `admin` and `superadmin` are never self-selectable; they are granted via Supabase. */
 const ROLE_CHOICES: { role: SelectableRole; title: string; blurb: string }[] = [
   { role: "student", title: "Student", blurb: "Enrolled in a course at LCCB." },
   { role: "faculty", title: "Faculty", blurb: "Teaching staff of a department." },
   { role: "departmentAdmin", title: "Department admin", blurb: "Runs a department and reviews its requests." },
-  { role: "admin", title: "Campus admin", blurb: "Reviews requests across the whole campus." },
 ];
 
 // Wrapper that adds the interactive background
@@ -105,8 +107,7 @@ export default function OnboardingScreen() {
             fields: null,
             selectable_roles: null,
             school_account:
-              profile?.email != null &&
-              (profile.email.endsWith("@lccbonline.edu.ph") || profile.email.endsWith("@lccb.edu.ph")),
+              profile?.email != null && isSchoolEmail(profile.email),
           });
         } else {
           console.error("Failed to load verification:", error);
@@ -149,8 +150,11 @@ export default function OnboardingScreen() {
   const role: VerificationRole | null = mine
     ? mine.role
     : ((profile?.role as VerificationRole | undefined) ?? null);
-  const isAdmin = role === "superadmin" || role === "admin";
-  const isSuperadmin = role === "superadmin";
+  // Only treat as admin/superadmin when actually granted on the user's profile,
+  // never from a previewed role.
+  const grantedRole = profile?.role ?? null;
+  const isAdmin = grantedRole === "superadmin" || grantedRole === "admin";
+  const isSuperadmin = grantedRole === "superadmin";
   const fullNameLocked = !!profile?.full_name;
   const needsRole = !role && !!mine?.selectable_roles?.length;
 
@@ -243,18 +247,13 @@ export default function OnboardingScreen() {
             flex: 1,
             alignItems: "center",
             justifyContent: "center",
+            padding: SPACE.x6,
           }}
         >
-          <Reveal style={{ width: "100%", maxWidth: 540, alignSelf: "center" }}>
-            <Card style={{ padding: SPACE.x8, alignItems: "center" }}>
-              <Text style={{ ...TYPE.h1, color: colors.ink, textAlign: "center", marginBottom: SPACE.x4 }}>
-                {isSuperadmin ? "Superadmin access" : "Verify your identity"}
-              </Text>
-              <Text style={{ ...TYPE.body, color: colors.inkSoft, textAlign: "center" }}>
-                Loading your verification status…
-              </Text>
-            </Card>
-          </Reveal>
+          <ActivityIndicator size="small" color={colors.inkSoft} style={{ marginBottom: SPACE.x3 }} />
+          <Text style={{ ...TYPE.body, color: colors.inkSoft, textAlign: "center" }}>
+            Checking your verification status…
+          </Text>
         </View>
       </OnboardingWrapper>
     );
@@ -427,6 +426,24 @@ export default function OnboardingScreen() {
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: SPACE.x6 }}>
           <View style={{ width: "100%", maxWidth: 520, alignSelf: "center" }}>
             <Reveal>
+              <Pressable
+                onPress={handleSkip}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                hitSlop={8}
+                style={({ pressed }) => ({
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: SPACE.x2,
+                  marginBottom: SPACE.x4,
+                  alignSelf: "flex-start",
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <ArrowLeft size={20} color={colors.ink} />
+                <Text style={{ ...TYPE.bodyStrong, color: colors.ink }}>Back</Text>
+              </Pressable>
+
               <Text style={{ ...TYPE.h1, color: colors.ink }}>What are you at LCCB?</Text>
               <Text style={{ ...TYPE.body, color: colors.inkSoft, marginTop: SPACE.x2, marginBottom: SPACE.x6 }}>
                 This decides who reviews your request.

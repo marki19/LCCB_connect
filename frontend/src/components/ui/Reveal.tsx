@@ -1,5 +1,5 @@
 import { useEffect, useRef, useMemo, type ReactNode } from "react";
-import { Animated, Easing, type StyleProp, type ViewStyle } from "react-native";
+import { Animated, Easing, Platform, type StyleProp, type ViewStyle } from "react-native";
 import { MOTION } from "../../lib/tokens";
 
 type RevealProps = {
@@ -25,7 +25,7 @@ export default function Reveal({ children, delay = 0, style, distance = 10 }: Re
         toValue: 0,
         duration: MOTION.slow,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: false,
+        useNativeDriver: Platform.OS !== "web",
       }).start();
     }, delay);
     return () => clearTimeout(timer);

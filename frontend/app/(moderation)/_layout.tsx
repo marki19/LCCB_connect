@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { Stack, usePathname, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ExternalLink,
   LogOut,
@@ -80,64 +81,12 @@ export default function ModerationLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const { signOut, profile } = useAuth();
   const { colors, isDark, preference, cycleTheme } = useTheme();
   const isDesktop = Platform.OS === "web" && width >= 768;
   const moderatorUser = isModeratorRole(profile?.role);
   const departmentAdmin = isDepartmentAdminRole(profile?.role);
-
-  if (!isDesktop) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.surfacePage,
-          padding: 24,
-        }}
-      >
-        <ShieldCheck size={36} color={colors.primary} />
-        <Text
-          style={{
-            marginTop: 16,
-            fontSize: 20,
-            fontWeight: "700",
-            color: colors.textPrimary,
-          }}
-        >
-          Desktop console
-        </Text>
-        <Text
-          style={{
-            marginTop: 8,
-            maxWidth: 420,
-            textAlign: "center",
-            fontSize: 14,
-            color: colors.textSecondary,
-            lineHeight: 20,
-          }}
-        >
-          The moderation console is available on desktop web. Use the normal app on this device.
-        </Text>
-        <TouchableOpacity
-          style={{
-            marginTop: 24,
-            borderRadius: 9999,
-            backgroundColor: colors.brandSolid,
-            paddingHorizontal: 24,
-            paddingVertical: 12,
-          }}
-          onPress={() => {
-            setAdminAppPreview(true);
-            router.replace("/(tabs)/");
-          }}
-        >
-          <Text style={{ fontWeight: "700", color: colors.textOnBrandSolid }}>Go to App</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
 
   if (!profile) {
     return (
@@ -209,6 +158,84 @@ export default function ModerationLayout() {
 
   const relative = pathname.replace(/^\/\(moderation\)/, "") || "/";
   const queueActive = relative === "/" || relative === "/index";
+
+  if (!isDesktop) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.surfacePage }}>
+        <View
+          style={{
+            paddingTop: Math.max(insets.top, 8) + 6,
+            paddingBottom: 10,
+            paddingHorizontal: 16,
+            backgroundColor: colors.sidebarBg,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.sidebarBorder,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
+            <Image
+              source={require("../../assets/images/logo-seal.png")}
+              style={{ width: 26, height: 26, borderRadius: 13 }}
+              resizeMode="contain"
+            />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: "800", color: colors.sidebarActiveText }}>
+                Moderation Queue
+              </Text>
+              <Text numberOfLines={1} style={{ fontSize: 11, color: colors.sidebarItemText }}>
+                {departmentAdmin ? "Department Admin" : "Moderation Console"}
+              </Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <TouchableOpacity
+              onPress={() => void cycleTheme()}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 8,
+                backgroundColor: colors.sidebarActiveBg,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {isDark ? <Moon size={16} color={colors.navAccent} /> : <Sun size={16} color={colors.navAccent} />}
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                setAdminAppPreview(true);
+                router.replace("/(tabs)/");
+              }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 5,
+                paddingHorizontal: 10,
+                height: 34,
+                borderRadius: 8,
+                backgroundColor: colors.sidebarActiveBg,
+              }}
+            >
+              <ExternalLink size={14} color={colors.sidebarActiveText} />
+              <Text style={{ fontSize: 12, fontWeight: "700", color: colors.sidebarActiveText }}>App</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+        <View style={{ flex: 1, backgroundColor: colors.surfacePage }}>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.surfacePage },
+            }}
+          />
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1, flexDirection: "row", backgroundColor: colors.surfacePage }}>

@@ -39,11 +39,9 @@ export default function AdminDepartmentsScreen() {
   const [error, setError] = useState("");
 
   const [newDept, setNewDept] = useState("");
-  const [newDeptCode, setNewDeptCode] = useState("");
   const [newCourse, setNewCourse] = useState("");
   const [newCourseCode, setNewCourseCode] = useState("");
   const [newLevel, setNewLevel] = useState("");
-  const [newLevelCode, setNewLevelCode] = useState("");
 
   const adminJson = async (path: string, init: RequestInit) => {
     const res = await apiFetch(path, init);
@@ -131,10 +129,9 @@ export default function AdminDepartmentsScreen() {
       if (!newDept.trim()) return;
       await adminJson("/admin/departments", {
         method: "POST",
-        body: JSON.stringify({ name: newDept.trim(), code: newDeptCode.trim() || null }),
+        body: JSON.stringify({ name: newDept.trim(), code: null }),
       });
       setNewDept("");
-      setNewDeptCode("");
       await loadDepartments();
     });
 
@@ -197,10 +194,9 @@ export default function AdminDepartmentsScreen() {
       if (!newLevel.trim()) return;
       await adminJson("/admin/academic-levels", {
         method: "POST",
-        body: JSON.stringify({ name: newLevel.trim(), code: newLevelCode.trim() || null }),
+        body: JSON.stringify({ name: newLevel.trim(), code: null }),
       });
       setNewLevel("");
-      setNewLevelCode("");
       await loadAcademicLevels();
     });
 
@@ -260,74 +256,59 @@ export default function AdminDepartmentsScreen() {
       ) : null}
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
-        {/* Departments */}
-        <View
-          style={{
-            width: 380,
-            borderRadius: 16,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.surface,
-            padding: 24,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 16 }}>
-            <Building2 color={colors.primary} size={20} />
-            <Text style={{ fontSize: 16, fontWeight: "800", color: colors.textPrimary, marginLeft: 8 }}>
-              Departments
-            </Text>
-          </View>
+        {/* Left column: Departments + Academic Levels stacked cleanly */}
+        <View style={{ width: 380, maxWidth: "100%", gap: 24 }}>
+          {/* Departments */}
+          <View
+            style={{
+              width: "100%",
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+              padding: 24,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 16 }}>
+              <Building2 color={colors.primary} size={20} />
+              <Text style={{ fontSize: 16, fontWeight: "800", color: colors.textPrimary, marginLeft: 8 }}>
+                Departments
+              </Text>
+            </View>
 
-          <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
-            <TextInput
-              style={{
-                flex: 1,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: colors.inputBorder,
-                backgroundColor: colors.inputBg,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                fontSize: 13,
-                color: colors.textPrimary,
-              }}
-              placeholder="Department name"
-              placeholderTextColor={colors.textMuted}
-              value={newDept}
-              onChangeText={setNewDept}
-            />
-            <TextInput
-              style={{
-                width: 80,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: colors.inputBorder,
-                backgroundColor: colors.inputBg,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                fontSize: 13,
-                color: colors.textPrimary,
-              }}
-              placeholder="Code"
-              placeholderTextColor={colors.textMuted}
-              value={newDeptCode}
-              onChangeText={setNewDeptCode}
-            />
-            <TouchableOpacity
-              onPress={addDepartment}
-              disabled={busy}
-              style={{
-                borderRadius: 12,
-                backgroundColor: colors.primary,
-                paddingHorizontal: 14,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: busy ? 0.5 : 1,
-              }}
-            >
-              <Plus color={colors.textOnPrimary} size={18} />
-            </TouchableOpacity>
-          </View>
+            <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
+              <TextInput
+                style={{
+                  flex: 1,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: colors.inputBorder,
+                  backgroundColor: colors.inputBg,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 13,
+                  color: colors.textPrimary,
+                }}
+                placeholder="Department name"
+                placeholderTextColor={colors.textMuted}
+                value={newDept}
+                onChangeText={setNewDept}
+              />
+              <TouchableOpacity
+                onPress={addDepartment}
+                disabled={busy}
+                style={{
+                  borderRadius: 12,
+                  backgroundColor: colors.primary,
+                  paddingHorizontal: 14,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: busy ? 0.5 : 1,
+                }}
+              >
+                <Plus color={colors.textOnPrimary} size={18} />
+              </TouchableOpacity>
+            </View>
 
           {loading ? (
             <ActivityIndicator accessibilityLabel="Loading" color={colors.primary} />
@@ -373,6 +354,111 @@ export default function AdminDepartmentsScreen() {
               </TouchableOpacity>
             ))
           )}
+          </View>
+
+          {/* Academic Levels */}
+          <View
+            style={{
+              width: "100%",
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+              padding: 24,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
+              <Layers color={colors.primary} size={20} />
+              <Text style={{ fontSize: 16, fontWeight: "800", color: colors.textPrimary, marginLeft: 8 }}>
+                Academic Levels
+              </Text>
+            </View>
+
+            <Text style={{ fontSize: 12, color: colors.textMuted, marginBottom: 14, lineHeight: 18 }}>
+              Configurable year levels and specialized programs (e.g. 1st-5th Year, IBED, Integrated Studies) shown in registration and onboarding.
+            </Text>
+
+            <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
+              <TextInput
+                style={{
+                  flex: 1,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: colors.inputBorder,
+                  backgroundColor: colors.inputBg,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 13,
+                  color: colors.textPrimary,
+                }}
+                placeholder="Level name (e.g. IBED)"
+                placeholderTextColor={colors.textMuted}
+                value={newLevel}
+                onChangeText={setNewLevel}
+              />
+              <TouchableOpacity
+                onPress={addAcademicLevel}
+                disabled={busy}
+                style={{
+                  borderRadius: 12,
+                  backgroundColor: colors.primary,
+                  paddingHorizontal: 14,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: busy ? 0.5 : 1,
+                }}
+              >
+                <Plus color={colors.textOnPrimary} size={18} />
+              </TouchableOpacity>
+            </View>
+
+            {academicLevels.length === 0 ? (
+              <Text style={{ fontSize: 13, fontStyle: "italic", color: colors.textTertiary }}>
+                No academic levels configured.
+              </Text>
+            ) : (
+              academicLevels.map((l) => (
+                <View
+                  key={l.id}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    borderRadius: 12,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    marginBottom: 6,
+                    borderWidth: 1,
+                    borderColor: colors.divider,
+                    backgroundColor: colors.surfaceSunken,
+                    opacity: l.is_active ? 1 : 0.5,
+                  }}
+                >
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <TextInput
+                      style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary }}
+                      defaultValue={l.name}
+                      onEndEditing={(e) => renameAcademicLevel(l, e.nativeEvent.text)}
+                    />
+                    {l.is_active ? (
+                      <View style={{ flexDirection: "row", alignItems: "center", marginTop: 2 }}>
+                        <Check color={colors.success} size={12} />
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                    <TouchableOpacity onPress={() => toggleAcademicLevel(l)} style={{ padding: 6 }}>
+                      <Power color={l.is_active ? colors.success : colors.textDisabled} size={17} />
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => deleteAcademicLevel(l)} style={{ padding: 6 }}>
+                      <Trash2 color={colors.destructive} size={16} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))
+            )}
+          </View>
         </View>
 
         {/* Courses of the selected department */}
@@ -496,130 +582,6 @@ export default function AdminDepartmentsScreen() {
                 ))
               )}
             </>
-          )}
-        </View>
-
-        {/* Academic Levels */}
-        <View
-          style={{
-            width: 380,
-            borderRadius: 16,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.surface,
-            padding: 24,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 16 }}>
-            <Layers color={colors.primary} size={20} />
-            <Text style={{ fontSize: 16, fontWeight: "800", color: colors.textPrimary, marginLeft: 8 }}>
-              Academic Levels
-            </Text>
-          </View>
-
-          <Text style={{ fontSize: 12, color: colors.textMuted, marginBottom: 14, lineHeight: 18 }}>
-            Configurable year levels and specialized programs (e.g. 1st-5th Year, IBED, Integrated Studies) shown in registration and onboarding.
-          </Text>
-
-          <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
-            <TextInput
-              style={{
-                flex: 1,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: colors.inputBorder,
-                backgroundColor: colors.inputBg,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                fontSize: 13,
-                color: colors.textPrimary,
-              }}
-              placeholder="Level name (e.g. IBED)"
-              placeholderTextColor={colors.textMuted}
-              value={newLevel}
-              onChangeText={setNewLevel}
-            />
-            <TextInput
-              style={{
-                width: 80,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: colors.inputBorder,
-                backgroundColor: colors.inputBg,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                fontSize: 13,
-                color: colors.textPrimary,
-              }}
-              placeholder="Code"
-              placeholderTextColor={colors.textMuted}
-              value={newLevelCode}
-              onChangeText={setNewLevelCode}
-            />
-            <TouchableOpacity
-              onPress={addAcademicLevel}
-              disabled={busy}
-              style={{
-                borderRadius: 12,
-                backgroundColor: colors.primary,
-                paddingHorizontal: 14,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: busy ? 0.5 : 1,
-              }}
-            >
-              <Plus color={colors.textOnPrimary} size={18} />
-            </TouchableOpacity>
-          </View>
-
-          {academicLevels.length === 0 ? (
-            <Text style={{ fontSize: 13, fontStyle: "italic", color: colors.textTertiary }}>
-              No academic levels configured.
-            </Text>
-          ) : (
-            academicLevels.map((l) => (
-              <View
-                key={l.id}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  borderRadius: 12,
-                  paddingHorizontal: 12,
-                  paddingVertical: 10,
-                  marginBottom: 6,
-                  borderWidth: 1,
-                  borderColor: colors.divider,
-                  backgroundColor: colors.surfaceSunken,
-                  opacity: l.is_active ? 1 : 0.5,
-                }}
-              >
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <TextInput
-                    style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary }}
-                    defaultValue={l.name}
-                    onEndEditing={(e) => renameAcademicLevel(l, e.nativeEvent.text)}
-                  />
-                  <View style={{ flexDirection: "row", alignItems: "center", marginTop: 2 }}>
-                    {l.code ? (
-                      <Text style={{ fontSize: 11, color: colors.textTertiary, marginRight: 8 }}>
-                        {l.code}
-                      </Text>
-                    ) : null}
-                    {l.is_active ? <Check color={colors.success} size={12} /> : null}
-                  </View>
-                </View>
-
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <TouchableOpacity onPress={() => toggleAcademicLevel(l)} style={{ padding: 6 }}>
-                    <Power color={l.is_active ? colors.success : colors.textDisabled} size={17} />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => deleteAcademicLevel(l)} style={{ padding: 6 }}>
-                    <Trash2 color={colors.destructive} size={16} />
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ))
           )}
         </View>
       </View>

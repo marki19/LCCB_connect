@@ -50,8 +50,8 @@ export default function ProfileIdentity({
               styles.avatarWrap,
               {
                 marginTop: avatarOverlap,
-                borderColor: colors.surfacePage,
-                backgroundColor: colors.surfacePage,
+                borderColor: colors.surface,
+                backgroundColor: colors.surface,
               },
             ]}
           >
@@ -64,7 +64,7 @@ export default function ProfileIdentity({
         </View>
 
         {/* Identity Details */}
-        <View style={[styles.infoWrap, !isDesktop && { alignItems: "center" }]}>
+        <View style={[styles.infoWrap, isDesktop ? { flex: 1, minWidth: 0 } : { alignItems: "center", width: "100%" }]}>
           <View style={styles.nameRow}>
             <Text
               style={[
@@ -157,8 +157,6 @@ const styles = StyleSheet.create({
   infoWrap: {
     gap: 4,
     marginBottom: SPACE.x2,
-    flex: 1,
-    minWidth: 0,
   },
   nameRow: {
     flexDirection: "row",

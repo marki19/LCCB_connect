@@ -2,12 +2,12 @@ import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
-  SafeAreaView,
   ScrollView,
   Pressable,
   ActivityIndicator,
   StyleSheet,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Clock, Shield, LogOut, RefreshCw, CheckCircle2 } from "lucide-react-native";
 import { useAuth } from "../src/contexts/AuthContext";

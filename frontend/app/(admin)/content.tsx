@@ -5,6 +5,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import {
@@ -39,6 +40,8 @@ import { isSuperAdminRole } from "../../src/lib/roles";
 import type { Department } from "../../src/types";
 import ActionDialog from "../../src/components/admin/ActionDialog";
 import PageHeader from "../../src/components/admin/PageHeader";
+import PaginationBar from "../../src/components/admin/PaginationBar";
+import { useCursorPagination } from "../../src/lib/useCursorPagination";
 
 type PendingAction = {
   report: boolean;
@@ -143,6 +146,8 @@ export default function AdminContentScreen() {
   const { profile } = useAuth();
   const { colors } = useTheme();
   const { showToast } = useToast();
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
   const superadmin = isSuperAdminRole(profile?.role);
 
   const [tab, setTab] = useState<"queue" | "library">("queue");
@@ -150,12 +155,6 @@ export default function AdminContentScreen() {
   const [queueLoading, setQueueLoading] = useState(true);
   const [queueError, setQueueError] = useState("");
 
-  const [items, setItems] = useState<AdminContentItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [libraryLoading, setLibraryLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [libraryError, setLibraryError] = useState("");
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [type, setType] = useState("all");
@@ -263,40 +262,33 @@ export default function AdminContentScreen() {
     }
   }, []);
 
-  const loadLibrary = useCallback(
-    async (nextCursor: string | null, append: boolean) => {
-      const requestId = ++libraryRequest.current;
-      await Promise.resolve();
-      if (append) setLoadingMore(true);
-      else {
-        setLibraryLoading(true);
-        setItems([]);
-      }
-      setLibraryError("");
-      try {
-        const page = await listAdminContent({
-          type: type === "all" ? undefined : type,
-          status: status === "all" ? undefined : status,
-          q: debouncedQ || undefined,
-          department_id: departmentId || undefined,
-          limit: 25,
-          cursor: nextCursor,
-        });
-        if (requestId !== libraryRequest.current) return;
-        setItems((current) => (append ? [...current, ...page.items] : page.items));
-        setTotal(page.total);
-        setCursor(page.next_cursor);
-      } catch (e: any) {
-        if (requestId !== libraryRequest.current) return;
-        setLibraryError(e?.message || "Could not load the content library.");
-      } finally {
-        if (requestId === libraryRequest.current) {
-          setLibraryLoading(false);
-          setLoadingMore(false);
-        }
-      }
-    },
-    [type, status, debouncedQ, departmentId]
+  const {
+    items,
+    setItems,
+    total,
+    page,
+    pageSize,
+    totalPages,
+    hasPrev,
+    hasNext,
+    loading: libraryLoading,
+    error: libraryError,
+    goNext,
+    goPrev,
+    goFirst,
+    refresh: refreshLibrary,
+  } = useCursorPagination<AdminContentItem>(
+    (cursor) =>
+      listAdminContent({
+        type: type === "all" ? undefined : type,
+        status: status === "all" ? undefined : status,
+        q: debouncedQ || undefined,
+        department_id: departmentId || undefined,
+        limit: 25,
+        cursor,
+      }),
+    [type, status, debouncedQ, departmentId],
+    25
   );
 
   useEffect(() => {
@@ -304,14 +296,9 @@ export default function AdminContentScreen() {
     return () => clearTimeout(timer);
   }, [loadQueue]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => void loadLibrary(null, false), 0);
-    return () => clearTimeout(timer);
-  }, [loadLibrary]);
-
   const refresh = () => {
     void loadQueue();
-    void loadLibrary(null, false);
+    refreshLibrary();
   };
 
   const openContentAction = (
@@ -415,7 +402,7 @@ export default function AdminContentScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.surfacePage }}
-      contentContainerStyle={{ padding: 32 }}
+      contentContainerStyle={{ padding: isMobile ? 16 : 32 }}
       showsVerticalScrollIndicator={false}
     >
       <PageHeader
@@ -1030,29 +1017,19 @@ export default function AdminContentScreen() {
             )}
           </View>
 
-          {cursor ? (
-            <TouchableOpacity
-              onPress={() => void loadLibrary(cursor, true)}
-              disabled={loadingMore}
-              style={{
-                marginTop: 16,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.surface,
-                paddingVertical: 12,
-              }}
-            >
-              {loadingMore ? (
-                <ActivityIndicator accessibilityLabel="Loading" size="small" color={colors.primary} />
-              ) : (
-                <Text style={{ fontSize: 13, fontWeight: "700", color: colors.textSecondary }}>Load more</Text>
-              )}
-            </TouchableOpacity>
-          ) : null}
+          <PaginationBar
+            page={page}
+            pageSize={pageSize}
+            itemCount={items.length}
+            total={total}
+            totalPages={totalPages}
+            hasPrev={hasPrev}
+            hasNext={hasNext}
+            loading={libraryLoading}
+            onFirst={goFirst}
+            onPrev={goPrev}
+            onNext={goNext}
+          />
         </>
       )}
 

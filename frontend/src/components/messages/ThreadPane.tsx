@@ -31,6 +31,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { usePresence } from "../../contexts/PresenceContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import Modal from "../ui/Modal";
+import { ThreadSkeleton } from "../ui/SkeletonLoaders";
 import NoteBubble from "../profile/NoteBubble";
 import ChatImageBubble from "../chat/ChatImageBubble";
 import ChatImageLightbox from "../chat/ChatImageLightbox";
@@ -868,9 +869,7 @@ export default function ThreadPane({ conversationId, onBack }: ThreadPaneProps) 
         keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
       >
         {loading ? (
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <ActivityIndicator accessibilityLabel="Loading" size="small" color={colors.brand} />
-          </View>
+          <ThreadSkeleton count={6} />
         ) : (
           <FlatList
             ref={listRef}

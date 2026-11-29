@@ -69,11 +69,11 @@ client.interceptors.request.use(async (config) => {
   return config;
 });
 
-// Auto-refresh token and retry on 401 token errors
+// Auto-refresh token on 401 and retry idempotent GET/HEAD on 429 rate limits
 client.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error.config;
+    const originalRequest = error.config as any;
     const isAuthPath =
       typeof originalRequest?.url === "string" &&
       (originalRequest.url.includes("/auth/refresh") ||
@@ -93,10 +93,28 @@ client.interceptors.response.use(
           originalRequest.headers["Authorization"] = `Bearer ${newAccessToken}`;
           return client(originalRequest);
         }
+        await clearSession();
       } catch {
         await clearSession();
       }
     }
+
+    const method = String(originalRequest?.method || "GET").toUpperCase();
+    const isIdempotent = method === "GET" || method === "HEAD";
+    const retryCount = Number(originalRequest?._rateLimitRetries || 0);
+    if (error.response?.status === 429 && originalRequest && isIdempotent && retryCount < 2) {
+      originalRequest._rateLimitRetries = retryCount + 1;
+      const retryAfterHeader = error.response.headers?.["retry-after"];
+      const retryAfterSec = retryAfterHeader ? Number(retryAfterHeader) : NaN;
+      const baseDelayMs =
+        Number.isFinite(retryAfterSec) && retryAfterSec > 0
+          ? Math.min(retryAfterSec * 1000, 5000)
+          : 1000 * Math.pow(2, retryCount);
+      const jitterMs = Math.floor(Math.random() * 250);
+      await new Promise((resolve) => setTimeout(resolve, baseDelayMs + jitterMs));
+      return client(originalRequest);
+    }
+
     return Promise.reject(error);
   }
 );

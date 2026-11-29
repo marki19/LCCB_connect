@@ -9,7 +9,10 @@ import {
   ActivityIndicator,
   TextInput,
   StyleSheet,
+  Platform,
+  StatusBar,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ArrowLeft,
   SquarePen,
@@ -25,6 +28,7 @@ import PeerPicker from "../PeerPicker";
 import QuickSnapComposer from "../snaps/QuickSnapComposer";
 import Modal from "../ui/Modal";
 import Button, { IconButton } from "../ui/Button";
+import { ListRowSkeleton } from "../ui/SkeletonLoaders";
 import { usePresence } from "../../contexts/PresenceContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -80,6 +84,11 @@ export default function InboxPane({
   const { colors } = useTheme();
   const { profile } = useAuth();
   const { showToast } = useToast();
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0
+  );
 
   const [tabChoice, setTabChoice] = useState<"chats" | "requests" | null>(null);
 
@@ -696,6 +705,7 @@ const handleTabChange = (value: string) => {
           {
             backgroundColor: colors.surface,
             borderBottomColor: colors.line,
+            paddingTop: topInset + SPACE.x3,
           },
         ]}
       >
@@ -755,8 +765,8 @@ const handleTabChange = (value: string) => {
 
         {/* Main List */}
         {loading ? (
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <ActivityIndicator size="small" color={colors.brand} />
+          <View style={{ flex: 1, paddingTop: SPACE.x2 }}>
+            <ListRowSkeleton count={6} />
           </View>
         ) : (
           <FlatList

@@ -4,6 +4,7 @@ import {
   Pressable,
   Text,
   View,
+  Platform,
   type ViewStyle,
 } from "react-native";
 import { useTheme } from "../../contexts/ThemeContext";
@@ -39,10 +40,10 @@ function palette(variant: ButtonVariant, colors: ThemeTokens) {
   switch (variant) {
     case "secondary":
       return {
-        bg: colors.surface,
+        bg: colors.surfaceElevated || colors.surface,
         bgHover: colors.surfaceSunken,
         bgPressed: colors.panelInset || colors.surfaceSunken,
-        border: colors.borderStrong,
+        border: colors.borderStrong || colors.border,
         text: colors.textPrimary,
         icon: colors.textSecondary,
       };
@@ -118,51 +119,74 @@ export default function Button({
       onHoverOut={() => setHovered(false)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
+      android_ripple={
+        inactive
+          ? undefined
+          : {
+              color:
+                variant === "primary" || variant === "danger"
+                  ? "rgba(255, 255, 255, 0.2)"
+                  : "rgba(100, 100, 100, 0.14)",
+              borderless: false,
+              foreground: true,
+            }
+      }
       style={({ pressed }) => [
         {
-          minHeight: height,
           alignSelf: fullWidth ? "stretch" : "flex-start",
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: SPACE.x2,
-          borderRadius: RADIUS.md,
-          borderWidth: variant === "secondary" ? 1 : 0,
-          borderColor: p.border,
-          backgroundColor: inactive
-            ? colors.surfaceSunken
-            : pressed
-            ? p.bgPressed
-            : hovered
-            ? p.bgHover
-            : p.bg,
-          paddingHorizontal: size === "sm" ? SPACE.x3 : SPACE.x4,
-          opacity: inactive ? 0.7 : 1,
-          cursor: inactive ? "default" : "pointer",
-          transform: [{ scale: pressed && !inactive ? 0.97 : 1 }],
-          ...(variant === "primary" || variant === "danger" ? elevation("sm", colors) : {}),
-        } as ViewStyle,
-        focusRing(colors, focused),
+          width: fullWidth ? "100%" : undefined,
+          opacity: inactive ? 0.65 : pressed ? 0.92 : 1,
+          transform: [{ scale: pressed && !inactive ? 0.965 : 1 }],
+          cursor: Platform.OS === "web" ? (inactive ? "default" : "pointer") : undefined,
+        } as any,
         style,
       ]}
     >
-      {loading ? (
-        <ActivityIndicator accessibilityLabel="Loading" size="small" color={p.text} />
-      ) : Icon ? (
-        <Icon size={iconSize} color={inactive ? colors.textDisabled : p.icon} strokeWidth={2.2} />
-      ) : null}
-      <Text
-        style={{
-          ...(size === "sm" ? TYPE.caption : TYPE.bodyStrong),
-          fontWeight: "600",
-          color: inactive ? colors.textDisabled : p.text,
-        }}
-      >
-        {label}
-      </Text>
-      {IconRight && !loading ? (
-        <IconRight size={iconSize} color={inactive ? colors.textDisabled : p.icon} strokeWidth={2.2} />
-      ) : null}
+      {({ pressed }) => (
+        <View
+          style={[
+            {
+              minHeight: height,
+              ...(fullWidth ? { width: "100%" } : {}),
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: SPACE.x2,
+              borderRadius: RADIUS.md,
+              borderWidth: variant === "secondary" ? 1 : 0,
+              borderColor: pressed && variant === "secondary" ? (colors.primary || colors.brand) : p.border,
+              backgroundColor: inactive
+                ? colors.surfaceSunken
+                : pressed
+                ? p.bgPressed
+                : hovered
+                ? p.bgHover
+                : p.bg,
+              paddingHorizontal: size === "sm" ? SPACE.x3 : SPACE.x4,
+              ...((variant === "primary" || variant === "danger") && !pressed ? elevation("sm", colors) : {}),
+            },
+            focusRing(colors, focused),
+          ]}
+        >
+          {loading ? (
+            <ActivityIndicator accessibilityLabel="Loading" size="small" color={p.text} />
+          ) : Icon ? (
+            <Icon size={iconSize} color={inactive ? colors.textDisabled : p.icon} strokeWidth={2.2} />
+          ) : null}
+          <Text
+            style={{
+              ...(size === "sm" ? TYPE.caption : TYPE.bodyStrong),
+              fontWeight: "600",
+              color: inactive ? colors.textDisabled : p.text,
+            }}
+          >
+            {label}
+          </Text>
+          {IconRight && !loading ? (
+            <IconRight size={iconSize} color={inactive ? colors.textDisabled : p.icon} strokeWidth={2.2} />
+          ) : null}
+        </View>
+      )}
     </Pressable>
   );
 }

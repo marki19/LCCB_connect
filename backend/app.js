@@ -65,7 +65,7 @@ const parseLimit = (raw, fallback) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 const isDev = process.env.NODE_ENV !== "production";
-const API_RATE_LIMIT = parseLimit(process.env.RATE_LIMIT_MAX, isDev ? 1200 : 120);
+const API_RATE_LIMIT = parseLimit(process.env.RATE_LIMIT_MAX, isDev ? 1200 : 300);
 const WRITE_RATE_LIMIT = parseLimit(process.env.RATE_LIMIT_WRITE_MAX, isDev ? 300 : 30);
 
 const RATE_LIMIT_MESSAGE = { error: "Too many requests, please try again later." };
@@ -133,13 +133,14 @@ app.use("/api/public", publicRouter);
 const fileRouter = require("./routes/fileRouter");
 app.use("/api/files", fileRouter);
 
-// Local file uploads (authenticated users)
+// Local file uploads (authenticated and verified users)
 const uploadRouter = require("./routes/uploadRouter");
 app.use(
   "/api/upload",
   auth.requireAuth,
   auth.loadProfile,
   auth.requireActiveAccount,
+  auth.requireContentAccess,
   uploadRouter
 );
 
@@ -254,7 +255,14 @@ app.use(
   socialRouter
 );
 
-app.use("/api/snaps", snapRouter);
+app.use(
+  "/api/snaps",
+  auth.requireAuth,
+  auth.loadProfile,
+  auth.requireActiveAccount,
+  auth.requireContentAccess,
+  snapRouter
+);
 
 // Superadmin console API. Keep this mount before the catalog router so its
 // specific paths win; unmatched paths fall through.
@@ -265,6 +273,7 @@ const adminMiddleware = [
   auth.loadProfile,
   auth.requireActiveAccount,
   auth.requireRole("admin", "superadmin"),
+  auth.requireAal2,
 ];
 
 app.use("/api/admin", ...adminMiddleware, adminRouter);
