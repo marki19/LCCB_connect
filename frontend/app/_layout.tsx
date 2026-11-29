@@ -43,6 +43,15 @@ configureReanimatedLogger({
   level: ReanimatedLogLevel.warn,
   strict: false,
 });
+// Filter deprecation warnings before LogBox
+const _origWarn = console.warn;
+console.warn = (...args: any[]) => {
+  if (typeof args[0] === "string" && args[0].includes("ImageBackground is deprecated")) {
+    return;
+  }
+  _origWarn(...args);
+};
+
 LogBox.ignoreLogs([
   "Response.blob() is using React Native's Blob",
   "The action 'GO_BACK' was not handled by any navigator",
