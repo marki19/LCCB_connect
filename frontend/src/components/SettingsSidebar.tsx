@@ -68,10 +68,8 @@ function MenuItem({ icon, label, danger, onPress }: MenuItemProps) {
       accessibilityLabel={label}
       style={({ pressed }: any) => [
         {
-          width: "100%",
+          alignSelf: "stretch",
           minHeight: 46,
-          paddingVertical: SPACE.x2,
-          paddingHorizontal: SPACE.x4,
           cursor: "pointer",
           backgroundColor: pressed
             ? colors.hoverOverlay
@@ -87,7 +85,8 @@ function MenuItem({ icon, label, danger, onPress }: MenuItemProps) {
         style={{
           flexDirection: "row",
           alignItems: "center",
-          width: "100%",
+          paddingVertical: SPACE.x2,
+          paddingHorizontal: SPACE.x4,
           gap: SPACE.x3,
         }}
       >
@@ -251,31 +250,35 @@ export default function SettingsSidebar(props: SettingsSidebarProps) {
               }}
               style={({ pressed }) => ({
                 flex: 1,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: SPACE.x3,
-                minWidth: 0,
                 opacity: pressed ? 0.75 : 1,
               })}
             >
-              <Avatar
-                name={displayName}
-                avatarUrl={profile?.avatar_url}
-                size={42}
-              />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text
-                  numberOfLines={1}
-                  style={{ ...TYPE.bodyStrong, color: colors.ink, fontWeight: "700" }}
-                >
-                  {displayName}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={{ ...TYPE.caption, color: colors.inkSoft, marginTop: 1 }}
-                >
-                  {profile?.department_name || "No department"} · {profile?.year_level || "—"}
-                </Text>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: SPACE.x3,
+                }}
+              >
+                <Avatar
+                  name={displayName}
+                  avatarUrl={profile?.avatar_url}
+                  size={42}
+                />
+                <View style={{ flex: 1, flexShrink: 1 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{ ...TYPE.bodyStrong, color: colors.ink, fontWeight: "700" }}
+                  >
+                    {displayName}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{ ...TYPE.caption, color: colors.inkSoft, marginTop: 1 }}
+                  >
+                    {profile?.department_name || "No department"} · {profile?.year_level || "—"}
+                  </Text>
+                </View>
               </View>
             </Pressable>
 

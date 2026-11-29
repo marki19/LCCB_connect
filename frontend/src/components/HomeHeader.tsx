@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   StatusBar,
 } from "react-native";
-import { Search, MessageSquare, UserPlus } from "lucide-react-native";
+import { Search } from "lucide-react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../contexts/ThemeContext";
@@ -98,8 +98,8 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
     <View
       style={{
         backgroundColor: colors.surface,
-        paddingTop: topInset + (Platform.OS === "android" ? 8 : 6),
-        paddingBottom: SPACE.x2,
+        paddingTop: topInset + (Platform.OS === "android" ? 4 : 4),
+        paddingBottom: 6,
         paddingHorizontal: SPACE.x3,
         flexDirection: "row",
         alignItems: "center",
@@ -126,9 +126,9 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
       >
         <View
           style={{
-            width: 36,
-            height: 36,
-            borderRadius: RADIUS.md,
+            width: 30,
+            height: 30,
+            borderRadius: RADIUS.sm,
             backgroundColor: colors.panelInset,
             borderWidth: 1,
             borderColor: colors.line,
@@ -138,57 +138,32 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
         >
           <Image
             source={require("../../assets/images/logo-seal.png")}
-            style={{ width: 28, height: 28 }}
+            style={{ width: 22, height: 22 }}
             resizeMode="contain"
           />
         </View>
-        <View style={{ minWidth: 0 }}>
-          <Text
-            numberOfLines={1}
-            style={{
-              ...TYPE.title,
-              fontSize: compact ? 15 : 17,
-              color: colors.ink,
-              letterSpacing: -0.5,
-              fontWeight: "700",
-            }}
-          >
-            LCCB <Text style={{ color: colors.brand }}>Connect</Text>
-          </Text>
-          <Text
-            numberOfLines={1}
-            style={{ ...TYPE.micro, fontSize: 8, color: colors.inkFaint, marginTop: 1 }}
-          >
-            Campus network
-          </Text>
-        </View>
+        <Text
+          numberOfLines={1}
+          style={{
+            ...TYPE.title,
+            fontSize: compact ? 15 : 16,
+            color: colors.ink,
+            letterSpacing: -0.4,
+            fontWeight: "700",
+          }}
+        >
+          LCCB <Text style={{ color: colors.brand }}>Connect</Text>
+        </Text>
       </Pressable>
 
-      {/* Right: search, find friends, messages */}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.x1 }}>
-        <IconButton
-          onPress={() => router.push("/(tabs)/search")}
-          label="Search the repository"
-          icon={Search}
-          iconColor={colors.inkSoft}
-          backgroundColor={colors.panelInset}
-        />
-        <IconButton
-          onPress={() => router.push("/find-friends")}
-          label="Find friends"
-          icon={UserPlus}
-          iconColor={colors.inkSoft}
-          backgroundColor={colors.panelInset}
-        />
-        <IconButton
-          onPress={() => router.push("/(tabs)/messages")}
-          label={unreadCount > 0 ? `Messages, ${unreadCount} unread` : "Open messages"}
-          icon={MessageSquare}
-          iconColor={colors.brand}
-          backgroundColor={colors.brandWash}
-          badgeCount={unreadCount}
-        />
-      </View>
+      {/* Right: search only */}
+      <IconButton
+        onPress={() => router.push("/(tabs)/search")}
+        label="Search the repository"
+        icon={Search}
+        iconColor={colors.inkSoft}
+        backgroundColor={colors.panelInset}
+      />
     </View>
   );
 }

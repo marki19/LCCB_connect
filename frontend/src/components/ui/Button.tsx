@@ -147,7 +147,7 @@ export default function Button({
           style={[
             {
               minHeight: height,
-              width: "100%",
+              ...(fullWidth ? { width: "100%" } : {}),
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "center",

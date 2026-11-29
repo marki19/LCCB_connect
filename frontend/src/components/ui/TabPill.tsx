@@ -88,7 +88,7 @@ export default function TabPill({
           >
             {option.label}
           </Text>
-          {option.badgeCount && option.badgeCount > 0 && value !== option.value && (
+          {(option.badgeCount ?? 0) > 0 && value !== option.value ? (
             <View
               style={{
                 minWidth: 16,
@@ -101,10 +101,10 @@ export default function TabPill({
               }}
             >
               <Text style={{ color: colors.destructiveText, fontSize: 9, fontWeight: "800" }}>
-                {option.badgeCount > 99 ? "99+" : option.badgeCount}
+                {(option.badgeCount ?? 0) > 99 ? "99+" : option.badgeCount}
               </Text>
             </View>
-          )}
+          ) : null}
         </Pressable>
       ))}
     </View>
