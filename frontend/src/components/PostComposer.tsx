@@ -53,26 +53,33 @@ export default function PostComposer({ style, onPressPrompt }: PostComposerProps
           accessibilityLabel="What's on your mind?"
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          style={({ pressed, hovered }: any) => [
-            {
-              flex: 1,
-              minHeight: 40,
-              backgroundColor: hovered || pressed ? colors.hoverOverlay : colors.surfaceSunken,
-              borderRadius: RADIUS.pill,
-              borderWidth: 1,
-              borderColor: colors.line,
-              justifyContent: "center",
-              paddingHorizontal: SPACE.x4,
-              cursor: "pointer",
-              opacity: pressed ? 0.85 : 1,
-              transform: [{ scale: pressed ? 0.98 : 1 }],
-            },
-            focusRing(colors, focused),
-          ]}
+          style={({ pressed }: any) => ({
+            flex: 1,
+            cursor: "pointer",
+            opacity: pressed ? 0.85 : 1,
+            transform: [{ scale: pressed ? 0.985 : 1 }],
+          })}
         >
-          <Text style={{ color: colors.inkFaint, fontSize: 13 }} numberOfLines={1}>
-            {`What's on your mind, ${firstName}?`}
-          </Text>
+          {({ pressed, hovered }: any) => (
+            <View
+              style={[
+                {
+                  minHeight: 42,
+                  backgroundColor: hovered || pressed ? colors.hoverOverlay : colors.surfaceSunken,
+                  borderRadius: RADIUS.pill,
+                  borderWidth: 1,
+                  borderColor: colors.borderStrong || colors.line,
+                  justifyContent: "center",
+                  paddingHorizontal: SPACE.x4,
+                },
+                focusRing(colors, focused),
+              ]}
+            >
+              <Text style={{ color: colors.inkFaint, fontSize: 13 }} numberOfLines={1}>
+                {`What's on your mind, ${firstName}?`}
+              </Text>
+            </View>
+          )}
         </Pressable>
       </View>
     </View>
