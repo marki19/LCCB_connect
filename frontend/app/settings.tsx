@@ -295,41 +295,46 @@ export default function MessagingSettings() {
                       aria-checked={active}
                       onFocus={() => {}}
                       style={({ pressed }) => ({
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: SPACE.x3,
-                        paddingHorizontal: SPACE.x4,
-                        paddingVertical: SPACE.x3,
                         backgroundColor: pressed ? colors.surfaceSunken : "transparent",
                       })}
                     >
                       <View
                         style={{
-                          width: 34,
-                          height: 34,
-                          borderRadius: RADIUS.md,
-                          backgroundColor: active ? colors.brandWash : colors.surfaceSunken,
+                          flexDirection: "row",
                           alignItems: "center",
-                          justifyContent: "center",
+                          gap: SPACE.x3,
+                          paddingHorizontal: SPACE.x4,
+                          paddingVertical: SPACE.x3,
                         }}
                       >
-                        <OptIcon size={16} color={active ? colors.brand : colors.inkFaint} />
-                      </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text
+                        <View
                           style={{
-                            ...TYPE.bodyStrong,
-                            fontWeight: active ? "700" : "500",
-                            color: colors.ink,
+                            width: 34,
+                            height: 34,
+                            borderRadius: RADIUS.md,
+                            backgroundColor: active ? colors.brandWash : colors.surfaceSunken,
+                            alignItems: "center",
+                            justifyContent: "center",
                           }}
                         >
-                          {opt.label}
-                        </Text>
-                        <Text style={{ ...TYPE.caption, color: colors.inkFaint, marginTop: 1 }}>
-                          {opt.hint}
-                        </Text>
+                          <OptIcon size={16} color={active ? colors.brand : colors.inkFaint} />
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text
+                            style={{
+                              ...TYPE.bodyStrong,
+                              fontWeight: active ? "700" : "500",
+                              color: colors.ink,
+                            }}
+                          >
+                            {opt.label}
+                          </Text>
+                          <Text style={{ ...TYPE.caption, color: colors.inkFaint, marginTop: 1 }}>
+                            {opt.hint}
+                          </Text>
+                        </View>
+                        <Radio active={active} />
                       </View>
-                      <Radio active={active} />
                     </Pressable>
                   </View>
                 );
@@ -362,29 +367,34 @@ export default function MessagingSettings() {
                       accessibilityRole="radio"
                       aria-checked={active}
                       style={({ pressed }) => ({
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: SPACE.x3,
-                        paddingHorizontal: SPACE.x4,
-                        paddingVertical: SPACE.x3,
                         backgroundColor: pressed ? colors.surfaceSunken : "transparent",
                       })}
                     >
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text
-                          style={{
-                            ...TYPE.bodyStrong,
-                            fontWeight: active ? "700" : "500",
-                            color: colors.ink,
-                          }}
-                        >
-                          {opt.label}
-                        </Text>
-                        <Text style={{ ...TYPE.caption, color: colors.inkFaint, marginTop: 1 }}>
-                          {opt.hint}
-                        </Text>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: SPACE.x3,
+                          paddingHorizontal: SPACE.x4,
+                          paddingVertical: SPACE.x3,
+                        }}
+                      >
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text
+                            style={{
+                              ...TYPE.bodyStrong,
+                              fontWeight: active ? "700" : "500",
+                              color: colors.ink,
+                            }}
+                          >
+                            {opt.label}
+                          </Text>
+                          <Text style={{ ...TYPE.caption, color: colors.inkFaint, marginTop: 1 }}>
+                            {opt.hint}
+                          </Text>
+                        </View>
+                        <Radio active={active} />
                       </View>
-                      <Radio active={active} />
                     </Pressable>
                   </View>
                 );
@@ -405,30 +415,35 @@ export default function MessagingSettings() {
                       aria-checked={active}
                       onFocus={() => {}}
                       style={({ pressed }) => ({
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: SPACE.x3,
-                        paddingHorizontal: SPACE.x4,
-                        paddingVertical: SPACE.x3,
                         backgroundColor: pressed ? colors.surfaceSunken : "transparent",
                       })}
                     >
-                      <Circle size={12} color={PRESENCE_COLORS[value]} fill={PRESENCE_COLORS[value]} />
-                      <Text
+                      <View
                         style={{
-                          flex: 1,
-                          ...TYPE.bodyStrong,
-                          color: colors.ink,
-                          fontWeight: active ? "700" : "500",
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: SPACE.x3,
+                          paddingHorizontal: SPACE.x4,
+                          paddingVertical: SPACE.x3,
                         }}
                       >
-                        {PRESENCE_LABELS[value]}
-                      </Text>
-                      {active ? (
-                        <Text style={{ ...TYPE.caption, color: colors.brand, fontWeight: "700" }}>
-                          Active
+                        <Circle size={12} color={PRESENCE_COLORS[value]} fill={PRESENCE_COLORS[value]} />
+                        <Text
+                          style={{
+                            flex: 1,
+                            ...TYPE.bodyStrong,
+                            color: colors.ink,
+                            fontWeight: active ? "700" : "500",
+                          }}
+                        >
+                          {PRESENCE_LABELS[value]}
                         </Text>
-                      ) : null}
+                        {active ? (
+                          <Text style={{ ...TYPE.caption, color: colors.brand, fontWeight: "700" }}>
+                            Active
+                          </Text>
+                        ) : null}
+                      </View>
                     </Pressable>
                   </View>
                 );
@@ -449,30 +464,35 @@ export default function MessagingSettings() {
                       aria-checked={active}
                       onFocus={() => {}}
                       style={({ pressed }) => ({
-                        flexDirection: "row",
-                        alignItems: "flex-start",
-                        gap: SPACE.x3,
-                        paddingHorizontal: SPACE.x4,
-                        paddingVertical: SPACE.x3,
                         backgroundColor: pressed ? colors.surfaceSunken : "transparent",
                       })}
                     >
-                      <Radio active={active} />
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text
-                          style={{
-                            ...TYPE.bodyStrong,
-                            fontWeight: active ? "700" : "600",
-                            color: colors.ink,
-                          }}
-                        >
-                          {option.label}
-                        </Text>
-                        <Text
-                          style={{ ...TYPE.caption, color: colors.inkFaint, marginTop: 2, lineHeight: 16 }}
-                        >
-                          {option.hint}
-                        </Text>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "flex-start",
+                          gap: SPACE.x3,
+                          paddingHorizontal: SPACE.x4,
+                          paddingVertical: SPACE.x3,
+                        }}
+                      >
+                        <Radio active={active} />
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text
+                            style={{
+                              ...TYPE.bodyStrong,
+                              fontWeight: active ? "700" : "600",
+                              color: colors.ink,
+                            }}
+                          >
+                            {option.label}
+                          </Text>
+                          <Text
+                            style={{ ...TYPE.caption, color: colors.inkFaint, marginTop: 2, lineHeight: 16 }}
+                          >
+                            {option.hint}
+                          </Text>
+                        </View>
                       </View>
                     </Pressable>
                   </View>
@@ -539,35 +559,40 @@ export default function MessagingSettings() {
               onFocus={() => {}}
               style={({ pressed }) => [
                 {
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: SPACE.x3,
                   backgroundColor: colors.panel,
                   borderRadius: RADIUS.xl,
                   borderWidth: 1,
                   borderColor: colors.line,
-                  paddingHorizontal: SPACE.x4,
-                  minHeight: 56,
                   opacity: pressed ? 0.85 : 1,
                 },
               ]}
             >
               <View
                 style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: RADIUS.md,
-                  backgroundColor: colors.brandWash,
+                  flexDirection: "row",
                   alignItems: "center",
-                  justifyContent: "center",
+                  gap: SPACE.x3,
+                  paddingHorizontal: SPACE.x4,
+                  minHeight: 56,
                 }}
               >
-                <Users size={17} color={colors.brand} />
+                <View
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: RADIUS.md,
+                    backgroundColor: colors.brandWash,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Users size={17} color={colors.brand} />
+                </View>
+                <Text style={{ flex: 1, ...TYPE.bodyStrong, fontWeight: "600", color: colors.ink }}>
+                  Friends & requests
+                </Text>
+                <ChevronRight size={17} color={colors.inkFaint} />
               </View>
-              <Text style={{ flex: 1, ...TYPE.bodyStrong, fontWeight: "600", color: colors.ink }}>
-                Friends & requests
-              </Text>
-              <ChevronRight size={17} color={colors.inkFaint} />
             </Pressable>
 
             {/* Blocked */}

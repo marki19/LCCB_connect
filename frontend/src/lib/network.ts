@@ -19,8 +19,10 @@ function getProbeUrl(): string {
  * Returns true when a connection is reachable, false when offline/timed out.
  */
 export async function checkInternetReachability(): Promise<boolean> {
-  if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.onLine === false) {
-    return false;
+  if (Platform.OS === "web") {
+    // Browser fetch to cross-origin endpoints without CORS headers throws TypeError
+    // even when online. Trust the browser's native online/offline state on web.
+    return typeof navigator === "undefined" ? true : navigator.onLine !== false;
   }
 
   const controller = new AbortController();

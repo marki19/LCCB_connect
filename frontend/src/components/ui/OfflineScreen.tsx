@@ -62,15 +62,17 @@ export function OfflineScreen({ checking = false, onRetry }: OfflineScreenProps)
           LCCB Connect needs an active Wi-Fi or mobile data connection to load your campus feed and messages.
         </Text>
 
-        <Button
-          label={checking ? "Checking connection..." : "Try again"}
-          icon={RefreshCw}
-          variant="primary"
-          size="lg"
-          loading={checking}
-          onPress={onRetry}
-          style={{ marginTop: SPACE.x6, minWidth: 180 }}
-        />
+        <View style={{ marginTop: SPACE.x6, alignItems: "center" }}>
+          <Button
+            label={checking ? "Checking connection..." : "Try again"}
+            icon={RefreshCw}
+            variant="primary"
+            size="lg"
+            loading={checking}
+            onPress={onRetry}
+            style={{ minWidth: 180 }}
+          />
+        </View>
       </View>
     </SafeAreaView>
   );
