@@ -93,6 +93,7 @@ client.interceptors.response.use(
           originalRequest.headers["Authorization"] = `Bearer ${newAccessToken}`;
           return client(originalRequest);
         }
+        await clearSession();
       } catch {
         await clearSession();
       }

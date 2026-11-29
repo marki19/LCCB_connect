@@ -178,7 +178,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // 4xx (except 404) = permanent auth/profile error — log with status
+      // 401 after refresh retry = expired/revoked session. Clear the zombie
+      // session cleanly so RouteGuard returns to login without spamming errors.
+      if (e instanceof ApiError && e.status === 401) {
+        console.warn("Session expired (401); signing out cleanly.");
+        setAuthNotice("Your session expired. Please sign in again.");
+        setSession(null);
+        setUser(null);
+        setProfile(null);
+        setProfileStatus("idle");
+        await logout();
+        await resetTheme();
+        return;
+      }
+
+      // Other 4xx (except 404/401) = permanent auth/profile error — log with status
       if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
         console.error(`Profile fetch failed (${e.status}):`, e.message);
         setProfile(null);
