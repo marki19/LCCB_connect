@@ -33,6 +33,8 @@ import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { useSettingsSidebar } from "../contexts/SettingsSidebarContext";
 import { elevation, focusRing, SPACE, TYPE } from "../lib/tokens";
+import { isAdminRole, isDepartmentAdminRole } from "../lib/roles";
+import { setAdminAppPreview } from "../lib/panelMode";
 import SecuritySettingsModal from "./settings/SecuritySettingsModal";
 import Avatar from "./Avatar";
 
@@ -306,6 +308,16 @@ export default function SettingsSidebar(props: SettingsSidebarProps) {
           contentContainerStyle={{ paddingBottom: insets.bottom + SPACE.x5 }}
         >
           <SectionLabel label="Account & Saved" />
+          {(isAdminRole(profile?.role) || isDepartmentAdminRole(profile?.role)) ? (
+            <MenuItem
+              icon={<Shield size={20} color={colors.brand} />}
+              label={isAdminRole(profile?.role) ? "Admin console" : "Moderation console"}
+              onPress={() => {
+                setAdminAppPreview(false);
+                go(isAdminRole(profile?.role) ? "/(admin)" : "/(moderation)");
+              }}
+            />
+          ) : null}
           <MenuItem
             icon={<UserCircle size={20} color={colors.brand} />}
             label="Profile"

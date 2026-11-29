@@ -168,18 +168,16 @@ function RouteGuard() {
         // branch above may already have sent the admin to the feed. Catch that
         // case unless they explicitly chose "Back to App".
         router.replace("/(admin)/");
-      } else if (isAuthenticated && inAdmin && (!adminUser || !isDesktop)) {
-        // The panel is a desktop console. Never strand a mobile or non-admin
-        // session on a screen it cannot use.
+      } else if (isAuthenticated && inAdmin && !adminUser) {
+        // Non-admin accounts never enter the admin console.
         router.replace("/(tabs)/");
       } else if (
         isAuthenticated &&
         inModeration &&
         profile &&
-        (!moderatorUser || !isDesktop)
+        !moderatorUser
       ) {
-        // The moderation console is also desktop-only and limited to
-        // department admins and above.
+        // Non-moderator accounts never enter the moderation console.
         router.replace("/(tabs)/");
       }
     }, [session, profile, profileStatus, initialized, segments, isGuest, isDesktop, router]);

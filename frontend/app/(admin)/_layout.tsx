@@ -12,6 +12,7 @@ import {
   Image,
 } from "react-native";
 import { Stack, useRouter, usePathname } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   LayoutDashboard,
   Users,
@@ -132,14 +133,16 @@ function MobileTabItem({ icon: Icon, label, active, onPress, colors }: { icon: a
       accessibilityState={{ selected: active }}
       onPress={onPress}
       style={{
-        flex: 1,
+        minWidth: 74,
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        gap: 2,
+        gap: 3,
         paddingVertical: 8,
-        paddingHorizontal: 4,
-        minHeight: 56,
+        paddingHorizontal: 10,
+        minHeight: 54,
+        borderRadius: RADIUS.sm,
+        backgroundColor: active ? colors.navHoverBg : "transparent",
       }}
     >
       <Icon
@@ -249,6 +252,7 @@ export default function AdminLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const { signOut, profile } = useAuth();
   const { colors, preference, cycleTheme } = useTheme();
   const isDesktop = Platform.OS === "web" && width >= 768;
@@ -305,10 +309,113 @@ export default function AdminLayout() {
 
   const allNavItems = [...governance, ...system];
 
-  // Mobile layout with bottom tab bar
+  // Mobile layout with safe-area top bar and horizontally scrollable tab bar
   if (!isDesktop) {
+    if (!profile) {
+      return (
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfacePage }}>
+          <ActivityIndicator accessibilityLabel="Loading" size="large" color={colors.primary} />
+        </View>
+      );
+    }
+
+    if (!adminUser) {
+      return (
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfacePage, padding: SPACE.x6 }}>
+          <ShieldCheck size={36} color={colors.primary} />
+          <Text style={{ ...CONSOLE_TEXT.section, marginTop: SPACE.x4, fontSize: 18, color: colors.textPrimary }}>
+            Admin access required
+          </Text>
+          <Pressable
+            onPress={() => {
+              setAdminAppPreview(true);
+              router.replace("/(tabs)/");
+            }}
+            style={{ marginTop: SPACE.x5, borderRadius: RADIUS.pill, backgroundColor: colors.brandSolid, paddingHorizontal: SPACE.x6, paddingVertical: SPACE.x2 }}
+          >
+            <Text style={{ ...CONSOLE_TEXT.strong, fontSize: 13, color: colors.textOnBrandSolid }}>Back to app</Text>
+          </Pressable>
+        </View>
+      );
+    }
+
+    const bottomPad = Math.max(insets.bottom, Platform.OS === "android" ? 12 : 16);
+    const activeItem = allNavItems.find((item) => isActive(item.path)) ?? allNavItems[0];
+
     return (
       <View style={{ flex: 1, flexDirection: "column", backgroundColor: colors.surfacePage }}>
+        {/* Mobile Safe-Area Header */}
+        <View
+          style={{
+            paddingTop: Math.max(insets.top, 8) + 6,
+            paddingBottom: 10,
+            paddingHorizontal: SPACE.x4,
+            backgroundColor: colors.navBg,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.navLine,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: SPACE.x2,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.x2, flex: 1, minWidth: 0 }}>
+            <Image
+              source={require("../../assets/images/logo-seal.png")}
+              style={{ width: 26, height: 26 }}
+              resizeMode="contain"
+            />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={{ fontFamily: sansFamily, fontSize: 15, fontWeight: "700", color: colors.navTextActive }}>
+                {activeItem.label}
+              </Text>
+              <Text numberOfLines={1} style={{ fontFamily: sansFamily, fontSize: 11, color: colors.navText }}>
+                Admin console
+              </Text>
+            </View>
+          </View>
+
+          <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.x2 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cycle theme"
+              onPress={() => void cycleTheme()}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: RADIUS.sm,
+                backgroundColor: colors.navHoverBg,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ThemePreferenceIcon size={16} color={colors.navAccent} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back to the app"
+              onPress={() => {
+                setAdminAppPreview(true);
+                router.replace("/(tabs)/");
+              }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 5,
+                paddingHorizontal: SPACE.x3,
+                height: 34,
+                borderRadius: RADIUS.sm,
+                backgroundColor: colors.navHoverBg,
+              }}
+            >
+              <ExternalLink size={14} color={colors.navTextActive} />
+              <Text style={{ fontFamily: sansFamily, fontSize: 12, fontWeight: "600", color: colors.navTextActive }}>
+                App
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
         {/* Content area */}
         <View style={{ flex: 1, backgroundColor: colors.surfacePage }}>
           <Stack
@@ -320,30 +427,32 @@ export default function AdminLayout() {
           />
         </View>
 
-        {/* Mobile Bottom Tab Bar */}
+        {/* Scrollable Mobile Bottom Tab Bar */}
         <View
           style={{
-            height: MOBILE_TAB_BAR_HEIGHT,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-around",
             backgroundColor: colors.navBg,
             borderTopWidth: 1,
             borderTopColor: colors.navLine,
-            paddingBottom: Platform.OS === "ios" ? 20 : 0, // Safe area for iOS
-            paddingHorizontal: 8,
+            paddingBottom: bottomPad,
+            paddingTop: 4,
           }}
         >
-          {allNavItems.map((item) => (
-            <MobileTabItem
-              key={item.path}
-              icon={item.icon}
-              label={item.label}
-              active={isActive(item.path)}
-              onPress={() => router.push(item.path as any)}
-              colors={colors}
-            />
-          ))}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 8, gap: 4, alignItems: "center" }}
+          >
+            {allNavItems.map((item) => (
+              <MobileTabItem
+                key={item.path}
+                icon={item.icon}
+                label={item.label}
+                active={isActive(item.path)}
+                onPress={() => router.push(item.path as any)}
+                colors={colors}
+              />
+            ))}
+          </ScrollView>
         </View>
       </View>
     );

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { ScrollText, Search } from "lucide-react-native";
@@ -12,7 +13,9 @@ import { listAdminAudit, type AuditEntry } from "../../src/lib/adminApi";
 import { useTheme } from "../../src/contexts/ThemeContext";
 import { ThemeTokens } from "../../src/lib/tokens";
 import PageHeader from "../../src/components/admin/PageHeader";
+import PaginationBar from "../../src/components/admin/PaginationBar";
 import DatePickerField from "../../src/components/ui/DatePickerField";
+import { useCursorPagination } from "../../src/lib/useCursorPagination";
 
 const ACTION_OPTIONS = [
   { value: "", label: "All actions" },
@@ -92,76 +95,58 @@ function Chip({
 
 export default function AdminAuditScreen() {
   const { colors } = useTheme();
-  const [entries, setEntries] = useState<AuditEntry[]>([]);
-  const [total, setTotal] = useState(0);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState("");
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [action, setAction] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const requestRef = useRef(0);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQ(q.trim()), 250);
     return () => clearTimeout(timer);
   }, [q]);
 
-  const load = useCallback(
-    async (nextCursor: string | null, append: boolean) => {
-      const requestId = ++requestRef.current;
-      await Promise.resolve();
-      if (append) setLoadingMore(true);
-      else {
-        setLoading(true);
-        setEntries([]);
-      }
-      setError("");
-      try {
-        const page = await listAdminAudit({
-          q: debouncedQ || undefined,
-          action: action || undefined,
-          from: toIso(from),
-          to: toIso(to, true),
-          limit: 30,
-          cursor: nextCursor,
-        });
-        if (requestId !== requestRef.current) return;
-        setEntries((current) => (append ? [...current, ...page.items] : page.items));
-        setTotal(page.total);
-        setCursor(page.next_cursor);
-      } catch (e: any) {
-        if (requestId !== requestRef.current) return;
-        setError(e?.message || "Could not load the audit log.");
-      } finally {
-        if (requestId === requestRef.current) {
-          setLoading(false);
-          setLoadingMore(false);
-        }
-      }
-    },
-    [debouncedQ, action, from, to]
+  const {
+    items: entries,
+    total,
+    page,
+    pageSize,
+    totalPages,
+    hasPrev,
+    hasNext,
+    loading,
+    error,
+    goNext,
+    goPrev,
+    goFirst,
+    refresh,
+  } = useCursorPagination<AuditEntry>(
+    (cursor) =>
+      listAdminAudit({
+        q: debouncedQ || undefined,
+        action: action || undefined,
+        from: toIso(from),
+        to: toIso(to, true),
+        limit: 30,
+        cursor,
+      }),
+    [debouncedQ, action, from, to],
+    30
   );
-
-  useEffect(() => {
-    const timer = setTimeout(() => void load(null, false), 0);
-    return () => clearTimeout(timer);
-  }, [load]);
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.surfacePage }}
-      contentContainerStyle={{ padding: 32 }}
+      contentContainerStyle={{ padding: isMobile ? 16 : 32 }}
       showsVerticalScrollIndicator={false}
     >
       <PageHeader
         eyebrow="Admin console"
         title="Audit log"
         description="The append-only record of governance actions. Superadmin only."
-        onRefresh={() => void load(null, false)}
+        onRefresh={refresh}
         refreshing={loading}
       />
 
@@ -342,29 +327,19 @@ export default function AdminAuditScreen() {
         )}
       </View>
 
-      {cursor ? (
-        <TouchableOpacity
-          onPress={() => void load(cursor, true)}
-          disabled={loadingMore}
-          style={{
-            marginTop: 16,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.surface,
-            paddingVertical: 12,
-          }}
-        >
-          {loadingMore ? (
-            <ActivityIndicator accessibilityLabel="Loading" size="small" color={colors.primary} />
-          ) : (
-            <Text style={{ fontSize: 13, fontWeight: "700", color: colors.textSecondary }}>Load more</Text>
-          )}
-        </TouchableOpacity>
-      ) : null}
+      <PaginationBar
+        page={page}
+        pageSize={pageSize}
+        itemCount={entries.length}
+        total={total}
+        totalPages={totalPages}
+        hasPrev={hasPrev}
+        hasNext={hasNext}
+        loading={loading}
+        onFirst={goFirst}
+        onPrev={goPrev}
+        onNext={goNext}
+      />
     </ScrollView>
   );
 }
