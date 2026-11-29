@@ -51,12 +51,12 @@ interface MineResponse {
 
 type Notice = { title: string; message: string };
 
-/** The onboarding choices, in the order the picker shows them. */
+/** The onboarding choices, in the order the picker shows them.
+ * `admin` and `superadmin` are never self-selectable; they are granted via Supabase. */
 const ROLE_CHOICES: { role: SelectableRole; title: string; blurb: string }[] = [
   { role: "student", title: "Student", blurb: "Enrolled in a course at LCCB." },
   { role: "faculty", title: "Faculty", blurb: "Teaching staff of a department." },
   { role: "departmentAdmin", title: "Department admin", blurb: "Runs a department and reviews its requests." },
-  { role: "admin", title: "Campus admin", blurb: "Reviews requests across the whole campus." },
 ];
 
 // Wrapper that adds the interactive background
@@ -150,8 +150,11 @@ export default function OnboardingScreen() {
   const role: VerificationRole | null = mine
     ? mine.role
     : ((profile?.role as VerificationRole | undefined) ?? null);
-  const isAdmin = role === "superadmin" || role === "admin";
-  const isSuperadmin = role === "superadmin";
+  // Only treat as admin/superadmin when actually granted on the user's profile,
+  // never from a previewed role.
+  const grantedRole = profile?.role ?? null;
+  const isAdmin = grantedRole === "superadmin" || grantedRole === "admin";
+  const isSuperadmin = grantedRole === "superadmin";
   const fullNameLocked = !!profile?.full_name;
   const needsRole = !role && !!mine?.selectable_roles?.length;
 

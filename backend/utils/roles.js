@@ -51,10 +51,10 @@ const ALL_ROLES = [
 
 /**
  * The roles a brand-new account may choose during onboarding, in the order the
- * picker shows them. `superadmin` is absent on purpose: it is never
- * self-selectable, and no verification request may carry it.
+ * picker shows them. `admin` and `superadmin` are absent on purpose: they are
+ * never self-selectable, and are only granted directly via Supabase / DB.
  */
-const SELECTABLE_ROLES = ["student", "faculty", "departmentAdmin", "admin"];
+const SELECTABLE_ROLES = ["student", "faculty", "departmentAdmin"];
 const DECLARATION_ROLES = ["guest"];
 
 module.exports = {

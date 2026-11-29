@@ -411,7 +411,7 @@ describe("GET /api/verification/mine", () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.role, null);
     assert.equal(res.body.fields, null);
-    assert.deepEqual(res.body.selectable_roles, ["student", "faculty", "departmentAdmin", "admin"]);
+    assert.deepEqual(res.body.selectable_roles, ["student", "faculty", "departmentAdmin"]);
   });
 
   it("previews the form shape for a role it is considering", async () => {

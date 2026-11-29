@@ -234,13 +234,13 @@ describe("choosing a role", () => {
     }
   });
 
-  it("offers exactly the four self-selectable roles, never superadmin", () => {
+  it("offers exactly the three self-selectable roles, never admin or superadmin", () => {
     assert.deepEqual(policy.SELECTABLE_ROLES, [
       "student",
       "faculty",
       "departmentAdmin",
-      "admin",
     ]);
+    assert.equal(policy.isSelectable("admin"), false);
     assert.equal(policy.isSelectable("superadmin"), false);
     assert.equal(policy.isSelectable("intern"), false);
   });
@@ -324,9 +324,13 @@ describe("submission resolves the role before building the snapshot", () => {
     assert.deepEqual(controller.resolveSubmission(schoolProfile("user"), "student"), {
       role: "student",
     });
-    assert.deepEqual(controller.resolveSubmission(schoolProfile("user"), "admin"), {
-      role: "admin",
+    assert.deepEqual(controller.resolveSubmission(schoolProfile("user"), "departmentAdmin"), {
+      role: "departmentAdmin",
     });
+    assert.equal(
+      controller.resolveSubmission(schoolProfile("user"), "admin").error,
+      "Choose an account type to verify"
+    );
   });
 
   it("a 'user' account is told to choose", () => {
