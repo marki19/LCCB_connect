@@ -268,7 +268,7 @@ export default function LoginScreen() {
           window.sessionStorage?.setItem("oauth_google_pending", "true");
         }
         const redirectUri =
-          typeof window !== "undefined" ? `${window.location.origin}/(auth)/login` : undefined;
+          typeof window !== "undefined" ? `${window.location.origin}/login` : undefined;
         const { error } = await supabase.auth.signInWithOAuth({
           provider: "google",
           options: {
