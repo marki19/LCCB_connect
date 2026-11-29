@@ -50,8 +50,8 @@ export default function ProfileIdentity({
               styles.avatarWrap,
               {
                 marginTop: avatarOverlap,
-                borderColor: colors.surfacePage,
-                backgroundColor: colors.surfacePage,
+                borderColor: colors.surface,
+                backgroundColor: colors.surface,
               },
             ]}
           >

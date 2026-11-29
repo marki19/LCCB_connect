@@ -243,6 +243,7 @@ export default function UserProfileScreen() {
     <ProfileActions
       userData={userData}
       isSelf={isSelf}
+      isDesktop={isDesktop}
       onStartChat={handleStartChat}
       onFriendAction={handleFriendAction}
       actionBusy={actionBusy}
@@ -254,7 +255,12 @@ export default function UserProfileScreen() {
 
   // Profile Header Card (Cover, Overlapping Avatar, Identity, Tabs)
   const profileHeaderCard = (
-    <View style={[styles.headerCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View
+      style={[
+        isDesktop ? styles.headerCard : styles.headerCardMobile,
+        { backgroundColor: colors.surface, borderColor: colors.border },
+      ]}
+    >
       {/* Cover Photo */}
       <ProfileCover
         coverUrl={userData.cover_url}
@@ -459,7 +465,9 @@ export default function UserProfileScreen() {
     >
       <View style={[styles.profileCanvas, isDesktop && styles.profileCanvasDesktop]}>
         {profileHeaderCard}
-        <View style={{ marginTop: SPACE.x4 }}>{renderTabContent()}</View>
+        <View style={[{ marginTop: SPACE.x3 }, !isDesktop && { paddingHorizontal: SPACE.x3 }]}>
+          {renderTabContent()}
+        </View>
       </View>
       <QuickSnapComposer visible={snapComposerOpen} onClose={() => setSnapComposerOpen(false)} />
     </ScrollView>
@@ -540,8 +548,9 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   scrollContent: {
-    paddingHorizontal: SPACE.x3,
-    paddingVertical: SPACE.x4,
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: SPACE.x8,
   },
   desktopScrollContent: {
     paddingHorizontal: SPACE.x5,
@@ -557,6 +566,10 @@ const styles = StyleSheet.create({
   headerCard: {
     borderRadius: RADIUS.xl,
     borderWidth: 1,
+    overflow: "hidden",
+  },
+  headerCardMobile: {
+    borderBottomWidth: 1,
     overflow: "hidden",
   },
   desktopTwoColBody: {

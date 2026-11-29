@@ -16,6 +16,7 @@ import { RADIUS, SPACE } from "../../lib/tokens";
 interface ProfileActionsProps {
   userData: UserProfileData;
   isSelf: boolean;
+  isDesktop?: boolean;
   onStartChat: () => void;
   onFriendAction: () => void;
   actionBusy: boolean;
@@ -27,6 +28,7 @@ interface ProfileActionsProps {
 export default function ProfileActions({
   userData,
   isSelf,
+  isDesktop = true,
   onStartChat,
   onFriendAction,
   actionBusy,
@@ -35,22 +37,24 @@ export default function ProfileActions({
   onMore,
 }: ProfileActionsProps) {
   const { colors } = useTheme();
+  const stretchBtn = !isDesktop;
 
   if (isSelf) {
     return (
-      <View style={styles.row}>
+      <View style={[styles.row, stretchBtn && { width: "100%" }]}>
         {onAddSnap && (
           <Pressable
             onPress={onAddSnap}
             accessibilityRole="button"
             accessibilityLabel="Add a Quick Snap"
             style={({ pressed }: any) => ({
+              ...(stretchBtn ? { flex: 1 } : {}),
               cursor: "pointer",
               opacity: pressed ? 0.85 : 1,
               transform: [{ scale: pressed ? 0.97 : 1 }],
             })}
           >
-            <View style={[styles.actionBtn, { backgroundColor: colors.brandSolid }]}>
+            <View style={[styles.actionBtn, stretchBtn && { justifyContent: "center" }, { backgroundColor: colors.brandSolid }]}>
               <Plus size={16} color={colors.textOnBrandSolid} strokeWidth={2.5} />
               <Text style={[styles.btnText, { color: colors.textOnBrandSolid }]}>
                 Add a snap
@@ -64,6 +68,7 @@ export default function ProfileActions({
           accessibilityRole="button"
           accessibilityLabel="Edit profile"
           style={({ pressed }: any) => ({
+            ...(stretchBtn ? { flex: 1 } : {}),
             cursor: "pointer",
             opacity: pressed ? 0.8 : 1,
             transform: [{ scale: pressed ? 0.97 : 1 }],
@@ -72,6 +77,7 @@ export default function ProfileActions({
           <View
             style={[
               styles.actionBtn,
+              stretchBtn && { justifyContent: "center" },
               {
                 backgroundColor: colors.surfaceSunken,
                 borderColor: colors.border,

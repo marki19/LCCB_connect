@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   },
   coverBtnPosition: {
     position: "absolute",
-    bottom: SPACE.x3,
+    top: SPACE.x3,
     right: SPACE.x3,
     zIndex: 10,
   },
