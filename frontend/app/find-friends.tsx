@@ -23,6 +23,7 @@ import {
   sendFriendRequest,
 } from "../src/lib/messages";
 import { RADIUS, SPACE, TYPE } from "../src/lib/tokens";
+import { ListRowSkeleton } from "../src/components/ui/SkeletonLoaders";
 import type { FriendSuggestion } from "../src/types";
 
 /**
@@ -175,8 +176,8 @@ export default function FindFriendsScreen() {
         </View>
 
         {loading ? (
-          <View style={styles.centered}>
-            <ActivityIndicator size="large" color={colors.action} />
+          <View style={{ flex: 1, paddingTop: SPACE.x2 }}>
+            <ListRowSkeleton count={6} />
           </View>
         ) : visible.length === 0 ? (
           <View style={styles.centered}>

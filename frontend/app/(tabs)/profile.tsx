@@ -7,7 +7,9 @@ import { useAuth } from "../../src/contexts/AuthContext";
 import { apiFetch } from "../../src/lib/api";
 import { useRouter } from "expo-router";
 import { useTheme } from "../../src/contexts/ThemeContext";
-import { RADIUS, SPACE, TYPE } from "../../src/lib/tokens";import Button, { IconButton } from "../../src/components/ui/Button";
+import { RADIUS, SPACE, TYPE } from "../../src/lib/tokens";
+import Button, { IconButton } from "../../src/components/ui/Button";
+import { ProfileSkeleton } from "../../src/components/ui/SkeletonLoaders";
 import Card from "../../src/components/ui/Card";
 import Reveal from "../../src/components/ui/Reveal";
 import SectionHeader from "../../src/components/ui/SectionHeader";
@@ -148,33 +150,36 @@ export default function ProfileScreen() {
   };
 
   if (!currentUser) {
+    if (!initialized) {
+      return (
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.surfacePage }}>
+          <ProfileSkeleton />
+        </SafeAreaView>
+      );
+    }
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.surfacePage }}>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: SPACE.x6 }}>
-          {!initialized ? (
-            <ActivityIndicator accessibilityLabel="Loading" size="large" color={colors.primary} />
-          ) : (
-            <Card style={{ alignItems: "center", padding: SPACE.x8, maxWidth: 380 }}>
-              <Text style={{ ...TYPE.title, color: colors.ink, textAlign: "center" }}>
-                Could not load your profile.
-              </Text>
-              <Text
-                style={{
-                  ...TYPE.body,
-                  color: colors.inkSoft,
-                  textAlign: "center",
-                  marginTop: SPACE.x2,
-                }}
-              >
-                Check your connection and try again.
-              </Text>
-              <Button
-                label="Retry"
-                onPress={() => void refreshProfile()}
-                style={{ marginTop: SPACE.x5 }}
-              />
-            </Card>
-          )}
+          <Card style={{ alignItems: "center", padding: SPACE.x8, maxWidth: 380 }}>
+            <Text style={{ ...TYPE.title, color: colors.ink, textAlign: "center" }}>
+              Could not load your profile.
+            </Text>
+            <Text
+              style={{
+                ...TYPE.body,
+                color: colors.inkSoft,
+                textAlign: "center",
+                marginTop: SPACE.x2,
+              }}
+            >
+              Check your connection and try again.
+            </Text>
+            <Button
+              label="Retry"
+              onPress={() => void refreshProfile()}
+              style={{ marginTop: SPACE.x5 }}
+            />
+          </Card>
         </View>
       </SafeAreaView>
     );

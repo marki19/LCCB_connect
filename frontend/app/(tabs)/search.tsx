@@ -30,6 +30,7 @@ import {
 } from "lucide-react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTheme } from "../../src/contexts/ThemeContext";
+import { ListRowSkeleton } from "../../src/components/ui/SkeletonLoaders";
 import { useAuth } from "../../src/contexts/AuthContext";
 import { usePresence } from "../../src/contexts/PresenceContext";
 import { useFloatingChat } from "../../src/contexts/FloatingChatContext";
@@ -598,11 +599,8 @@ export default function SearchScreen() {
 
       {/* Main Results View */}
       {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.action} />
-          <Text style={[styles.loadingText, { color: colors.textTertiary }]}>
-            Searching campus index...
-          </Text>
+        <View style={{ flex: 1, paddingTop: SPACE.x2 }}>
+          <ListRowSkeleton count={6} />
         </View>
       ) : activeTab === "all" ? (
         renderAllTabContent()

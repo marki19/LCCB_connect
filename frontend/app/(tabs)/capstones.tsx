@@ -29,6 +29,7 @@ import { apiFetch, getThesisFileUrl } from "../../src/lib/api";
 import { fetchDepartments } from "../../src/lib/catalog";
 import type { Department } from "../../src/types";
 import { RADIUS, SPACE } from "../../src/lib/tokens";
+import { FeedSkeletonList } from "../../src/components/ui/SkeletonLoaders";
 
 export default function CapstonesScreen() {
   const router = useRouter();
@@ -307,11 +308,8 @@ export default function CapstonesScreen() {
 
       {/* Main List */}
       {loading && !refreshing ? (
-        <View style={styles.centerLoading}>
-          <ActivityIndicator size="large" color={colors.action} />
-          <Text style={[styles.loadingText, { color: colors.textTertiary }]}>
-            Loading capstones...
-          </Text>
+        <View style={{ flex: 1, paddingTop: SPACE.x2 }}>
+          <FeedSkeletonList count={4} />
         </View>
       ) : (
         <FlatList

@@ -23,6 +23,7 @@ import { useTheme } from "../../src/contexts/ThemeContext";
 import { useAuth } from "../../src/contexts/AuthContext";
 import { apiFetch, adaptPost } from "../../src/lib/api";
 import PostCard from "../../src/components/PostCard";
+import { FeedSkeletonList } from "../../src/components/ui/SkeletonLoaders";
 import type { Post } from "../../src/types";
 import { RADIUS, SPACE } from "../../src/lib/tokens";
 
@@ -148,11 +149,8 @@ export default function DiscussionsScreen() {
 
       {/* Main Discussions Feed */}
       {loading && !refreshing ? (
-        <View style={styles.centerLoading}>
-          <ActivityIndicator size="large" color={colors.action} />
-          <Text style={[styles.loadingText, { color: colors.textTertiary }]}>
-            Loading discussions...
-          </Text>
+        <View style={{ flex: 1, paddingTop: SPACE.x2 }}>
+          <FeedSkeletonList count={4} />
         </View>
       ) : (
         <FlatList

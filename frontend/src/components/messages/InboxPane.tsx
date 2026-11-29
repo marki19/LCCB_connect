@@ -28,6 +28,7 @@ import PeerPicker from "../PeerPicker";
 import QuickSnapComposer from "../snaps/QuickSnapComposer";
 import Modal from "../ui/Modal";
 import Button, { IconButton } from "../ui/Button";
+import { ListRowSkeleton } from "../ui/SkeletonLoaders";
 import { usePresence } from "../../contexts/PresenceContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -764,8 +765,8 @@ const handleTabChange = (value: string) => {
 
         {/* Main List */}
         {loading ? (
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <ActivityIndicator size="small" color={colors.brand} />
+          <View style={{ flex: 1, paddingTop: SPACE.x2 }}>
+            <ListRowSkeleton count={6} />
           </View>
         ) : (
           <FlatList

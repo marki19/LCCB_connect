@@ -25,6 +25,7 @@ import {
 import Button from "../../src/components/ui/Button";
 import SectionHeader from "../../src/components/ui/SectionHeader";
 import EmptyState from "../../src/components/admin/EmptyState";
+import { ListRowSkeleton } from "../../src/components/ui/SkeletonLoaders";
 import StatusBadge from "../../src/components/admin/StatusBadge";
 import FriendPersonCard from "../../src/components/friends/FriendPersonCard";
 import FriendPersonRow from "../../src/components/friends/FriendPersonRow";
@@ -439,9 +440,7 @@ export default function FriendsScreen() {
 
         <View style={{ marginTop: SPACE.x5 }}>
           {loading ? (
-            <View style={{ paddingVertical: SPACE.x12, alignItems: "center" }}>
-              <ActivityIndicator size="large" color={colors.brand} />
-            </View>
+            <ListRowSkeleton count={5} horizontalPadding={0} />
           ) : activeTab === "requests" ? (
             <View style={{ gap: SPACE.x8 }}>
               <View>

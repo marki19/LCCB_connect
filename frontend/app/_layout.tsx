@@ -12,6 +12,7 @@ import { FloatingChatProvider } from "../src/contexts/FloatingChatContext";
 import { SettingsSidebarProvider } from "../src/contexts/SettingsSidebarContext";
 import { FeedFilterProvider } from "../src/contexts/FeedFilterContext";
 import { ToastProvider } from "../src/contexts/ToastContext";
+import { OfflineGate } from "../src/components/ui/OfflineScreen";
 import SettingsSidebar from "../src/components/SettingsSidebar";
 import {
   isAdminRole,
@@ -234,7 +235,9 @@ export default function RootLayout() {
                 <SettingsSidebarProvider>
                   <FeedFilterProvider>
                     <ToastProvider>
-                      <RouteGuard />
+                      <OfflineGate>
+                        <RouteGuard />
+                      </OfflineGate>
                     </ToastProvider>
                   </FeedFilterProvider>
                 </SettingsSidebarProvider>
