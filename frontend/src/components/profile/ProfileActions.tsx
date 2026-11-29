@@ -41,54 +41,56 @@ export default function ProfileActions({
 
   if (isSelf) {
     return (
-      <View style={[styles.row, stretchBtn && { width: "100%" }]}>
+      <View style={[styles.row, stretchBtn && { width: "100%", flexWrap: "nowrap" }]}>
         {onAddSnap && (
+          <View style={stretchBtn ? { flex: 1 } : undefined}>
+            <Pressable
+              onPress={onAddSnap}
+              accessibilityRole="button"
+              accessibilityLabel="Add a Quick Snap"
+              style={({ pressed }: any) => ({
+                cursor: "pointer",
+                opacity: pressed ? 0.85 : 1,
+                transform: [{ scale: pressed ? 0.97 : 1 }],
+              })}
+            >
+              <View style={[styles.actionBtn, stretchBtn && { justifyContent: "center" }, { backgroundColor: colors.brandSolid }]}>
+                <Plus size={16} color={colors.textOnBrandSolid} strokeWidth={2.5} />
+                <Text style={[styles.btnText, { color: colors.textOnBrandSolid }]} numberOfLines={1}>
+                  Add a snap
+                </Text>
+              </View>
+            </Pressable>
+          </View>
+        )}
+
+        <View style={stretchBtn ? { flex: 1 } : undefined}>
           <Pressable
-            onPress={onAddSnap}
+            onPress={onEditProfile}
             accessibilityRole="button"
-            accessibilityLabel="Add a Quick Snap"
+            accessibilityLabel="Edit profile"
             style={({ pressed }: any) => ({
-              ...(stretchBtn ? { flex: 1 } : {}),
               cursor: "pointer",
-              opacity: pressed ? 0.85 : 1,
+              opacity: pressed ? 0.8 : 1,
               transform: [{ scale: pressed ? 0.97 : 1 }],
             })}
           >
-            <View style={[styles.actionBtn, stretchBtn && { justifyContent: "center" }, { backgroundColor: colors.brandSolid }]}>
-              <Plus size={16} color={colors.textOnBrandSolid} strokeWidth={2.5} />
-              <Text style={[styles.btnText, { color: colors.textOnBrandSolid }]}>
-                Add a snap
-              </Text>
+            <View
+              style={[
+                styles.actionBtn,
+                stretchBtn && { justifyContent: "center" },
+                {
+                  backgroundColor: colors.surfaceSunken,
+                  borderColor: colors.border,
+                  borderWidth: 1,
+                },
+              ]}
+            >
+              <Edit3 size={15} color={colors.ink} strokeWidth={2} />
+              <Text style={[styles.btnText, { color: colors.ink }]} numberOfLines={1}>Edit profile</Text>
             </View>
           </Pressable>
-        )}
-
-        <Pressable
-          onPress={onEditProfile}
-          accessibilityRole="button"
-          accessibilityLabel="Edit profile"
-          style={({ pressed }: any) => ({
-            ...(stretchBtn ? { flex: 1 } : {}),
-            cursor: "pointer",
-            opacity: pressed ? 0.8 : 1,
-            transform: [{ scale: pressed ? 0.97 : 1 }],
-          })}
-        >
-          <View
-            style={[
-              styles.actionBtn,
-              stretchBtn && { justifyContent: "center" },
-              {
-                backgroundColor: colors.surfaceSunken,
-                borderColor: colors.border,
-                borderWidth: 1,
-              },
-            ]}
-          >
-            <Edit3 size={15} color={colors.ink} strokeWidth={2} />
-            <Text style={[styles.btnText, { color: colors.ink }]}>Edit profile</Text>
-          </View>
-        </Pressable>
+        </View>
 
         {onMore && (
           <Pressable

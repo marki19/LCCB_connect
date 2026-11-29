@@ -175,20 +175,25 @@ export default function ProfileContactInfoCard({
               onPress={() => router.push("/edit-profile")}
               accessibilityRole="button"
               accessibilityLabel="Add contact info"
-              style={({ pressed, hovered }: any) => [
-                styles.addPromptBtn,
-                {
-                  backgroundColor: colors.surfaceSunken,
-                  borderColor: colors.border,
-                  cursor: "pointer",
-                  opacity: pressed ? 0.75 : hovered ? 0.9 : 1,
-                },
-              ]}
+              style={({ pressed }: any) => ({
+                cursor: "pointer",
+                opacity: pressed ? 0.75 : 1,
+              })}
             >
-              <Plus size={15} color={colors.brand} />
-              <Text style={[styles.addPromptText, { color: colors.brand }]}>
-                Add contact & social links
-              </Text>
+              <View
+                style={[
+                  styles.addPromptBtn,
+                  {
+                    backgroundColor: colors.surfaceSunken,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Plus size={15} color={colors.brand} />
+                <Text style={[styles.addPromptText, { color: colors.brand }]}>
+                  Add contact & social links
+                </Text>
+              </View>
             </Pressable>
           ) : !hasAnyContact ? (
             <Text style={[styles.detailText, { color: colors.inkFaint, fontStyle: "italic" }]}>
