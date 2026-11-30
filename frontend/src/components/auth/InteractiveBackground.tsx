@@ -15,7 +15,7 @@ import { useTheme } from "../../contexts/ThemeContext";
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 // Configuration constants for performance tuning
-const PARTICLE_COUNT = Platform.OS === "web" ? 40 : 25;
+const PARTICLE_COUNT = Platform.OS === "web" ? 16 : 8;
 const FLOAT_DURATION = 22000;
 const PARALLAX_STRENGTH = 20;
 
@@ -115,8 +115,14 @@ export default function InteractiveBackground({
   const vignetteBg = isDark ? "rgba(4, 9, 18, 0.55)" : "rgba(11, 27, 51, 0.12)";
   const glowBg = isDark ? "rgba(110, 155, 255, 0.2)" : "rgba(14, 60, 156, 0.18)";
 
-  // All continuous animations are started once.
+  // All continuous animations are started once, paused when hidden or reduced-motion.
   useEffect(() => {
+    const prefersReducedMotion =
+      Platform.OS === "web" &&
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (prefersReducedMotion) return;
+
     const timers: ReturnType<typeof Animated.loop>[] = [
       Animated.loop(
         Animated.sequence([
@@ -149,10 +155,24 @@ export default function InteractiveBackground({
         ])
       ),
     ];
-    timers.forEach((t) => t.start());
+
+    const startAll = () => timers.forEach((t) => t.start());
+    const stopAll = () => timers.forEach((t) => t.stop());
+    startAll();
+
+    const onVis = () => {
+      if (document.visibilityState === "hidden") stopAll();
+      else startAll();
+    };
+    if (Platform.OS === "web" && typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVis);
+    }
 
     return () => {
-      timers.forEach((t) => t.stop());
+      stopAll();
+      if (Platform.OS === "web" && typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVis);
+      }
     };
   }, []);
 
@@ -205,42 +225,53 @@ export default function InteractiveBackground({
     };
   }, [particleAnims, particles]);
 
-  // ─── Web-only cursor tracking + hover detection ────────────────────────────
+  // ─── Web-only cursor tracking (demand-driven RAF, stops when settled) ─────
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
 
-    let rafId: number;
+    let rafId: number | null = null;
     let lastX = 0;
     let lastY = 0;
-    const smoothing = 0.12;
+    const smoothing = 0.14;
+
+    const animateCursor = () => {
+      const currentX = cursorXRef.current;
+      const currentY = cursorYRef.current;
+      const dx = lastX - currentX;
+      const dy = lastY - currentY;
+      if (Math.abs(dx) < 0.002 && Math.abs(dy) < 0.002) {
+        cursorX.setValue(lastX);
+        cursorY.setValue(lastY);
+        cursorXRef.current = lastX;
+        cursorYRef.current = lastY;
+        rafId = null;
+        return;
+      }
+      const nextX = currentX + dx * smoothing;
+      const nextY = currentY + dy * smoothing;
+      cursorX.setValue(nextX);
+      cursorY.setValue(nextY);
+      cursorXRef.current = nextX;
+      cursorYRef.current = nextY;
+      rafId = requestAnimationFrame(animateCursor);
+    };
 
     const handleMouseMove = (e: MouseEvent) => {
       lastX = (e.clientX / SCREEN_WIDTH - 0.5) * 2;
       lastY = (e.clientY / SCREEN_HEIGHT - 0.5) * 2;
       lastWorldX.current = e.clientX;
       lastWorldY.current = e.clientY;
-    };
-
-    const animateCursor = () => {
-      const currentX = cursorXRef.current;
-      const currentY = cursorYRef.current;
-      const nextX = currentX + (lastX - currentX) * smoothing;
-      const nextY = currentY + (lastY - currentY) * smoothing;
-      cursorX.setValue(nextX);
-      cursorY.setValue(nextY);
-      cursorXRef.current = nextX;
-      cursorYRef.current = nextY;
-
-      // Keep cursor tracking for ambient glow parallax only.
-      rafId = requestAnimationFrame(animateCursor);
+      if (rafId === null) {
+        rafId = requestAnimationFrame(animateCursor);
+      }
     };
 
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
-    animateCursor();
 
     return () => {
       window.removeEventListener("mousemove", handleMouseMove);
-      cancelAnimationFrame(rafId);
+      if (rafId !== null) cancelAnimationFrame(rafId);
     };
   }, []);
 

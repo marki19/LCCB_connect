@@ -65,8 +65,8 @@ const parseLimit = (raw, fallback) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 const isDev = process.env.NODE_ENV !== "production";
-const API_RATE_LIMIT = parseLimit(process.env.RATE_LIMIT_MAX, isDev ? 1200 : 300);
-const WRITE_RATE_LIMIT = parseLimit(process.env.RATE_LIMIT_WRITE_MAX, isDev ? 300 : 30);
+const API_RATE_LIMIT = parseLimit(process.env.RATE_LIMIT_MAX, isDev ? 1200 : 1080);
+const WRITE_RATE_LIMIT = parseLimit(process.env.RATE_LIMIT_WRITE_MAX, 720);
 
 const RATE_LIMIT_MESSAGE = { error: "Too many requests, please try again later." };
 const apiLimiter = rateLimit({
@@ -83,7 +83,9 @@ const writeLimiter = rateLimit({
   legacyHeaders: false,
   message: RATE_LIMIT_MESSAGE,
 });
-const isWrite = (req) => ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
+const isWrite = (req) =>
+  ["POST", "PUT", "PATCH", "DELETE"].includes(req.method) &&
+  req.path !== "/users/me/heartbeat";
 
 // --- global middleware ------------------------------------------------------
 app.disable("x-powered-by");
@@ -266,8 +268,7 @@ app.use(
 
 // Superadmin console API. Keep this mount before the catalog router so its
 // specific paths win; unmatched paths fall through.
-// Console is gated to active admin and superadmin accounts.
-// MFA is enforced at login gateway, so logged-in admins can browse uninterrupted.
+// Console is gated to active admin and superadmin accounts with AAL2 MFA elevation.
 const adminMiddleware = [
   auth.requireAuth,
   auth.loadProfile,

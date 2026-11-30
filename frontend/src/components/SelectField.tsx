@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { View, Text, ScrollView, ActivityIndicator, Pressable } from "react-native";
+import { View, Text, ScrollView, ActivityIndicator, TouchableOpacity, Pressable } from "react-native";
 import { ChevronDown, Check, X } from "lucide-react-native";
 import { useTheme } from "../contexts/ThemeContext";
 import Modal from "./ui/Modal";
-import { focusRing, RADIUS, SPACE } from "../lib/tokens";
+import { RADIUS, SPACE } from "../lib/tokens";
 
 /**
  * A dependency-free modal select. Used for the Department → Course pickers in
@@ -36,34 +36,30 @@ export default function SelectField({
 }: Props) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
-  const [focused, setFocused] = useState(false);
   const selected = options.find((o) => o.value === value);
 
   return (
     <>
-      <Pressable
+      <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel={selected ? selected.label : placeholder}
         accessibilityState={{ expanded: open, disabled: disabled || loading }}
         disabled={disabled || loading}
+        activeOpacity={0.78}
         onPress={() => setOpen(true)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        style={({ pressed }) => [
-          {
-            backgroundColor: colors.inputBg,
-            borderRadius: RADIUS.md,
-            paddingHorizontal: SPACE.x3,
-            minHeight: 50,
-            borderWidth: 1,
-            borderColor: error ? colors.destructive : focused ? colors.inputBorderFocus : colors.inputBorder,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            opacity: disabled ? 0.6 : pressed ? 0.85 : 1,
-          },
-          focusRing(colors, focused),
-        ]}
+        style={{
+          backgroundColor: colors.inputBg,
+          borderRadius: RADIUS.md,
+          paddingHorizontal: SPACE.x3,
+          minHeight: 50,
+          borderWidth: 1,
+          borderColor: error ? colors.destructive : colors.inputBorder,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: SPACE.x2,
+          opacity: disabled ? 0.6 : 1,
+        }}
       >
         <Text
           style={{
@@ -81,7 +77,7 @@ export default function SelectField({
         ) : (
           <ChevronDown color={colors.textTertiary} size={18} />
         )}
-      </Pressable>
+      </TouchableOpacity>
 
       <Modal
         visible={open}
@@ -114,7 +110,7 @@ export default function SelectField({
             </Pressable>
           </View>
 
-          <ScrollView style={{ flexGrow: 0, flexShrink: 1 }}>
+          <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ paddingBottom: SPACE.x4 }}>
             {options.length === 0 ? (
               <Text
                 style={{
@@ -130,29 +126,27 @@ export default function SelectField({
               options.map((o) => {
                 const isSelected = o.value === value;
                 return (
-                  <Pressable
+                  <TouchableOpacity
                     key={o.value}
                     accessibilityRole="button"
                     accessibilityLabel={o.label}
                     accessibilityState={{ selected: isSelected }}
+                    activeOpacity={0.75}
                     onPress={() => {
                       onChange(o.value);
                       setOpen(false);
                     }}
-                    style={({ pressed }) => ({
+                    style={{
                       flexDirection: "row",
                       alignItems: "center",
                       justifyContent: "space-between",
                       paddingHorizontal: SPACE.x5,
                       paddingVertical: SPACE.x4,
+                      minHeight: 52,
                       borderBottomWidth: 1,
                       borderBottomColor: colors.divider,
-                      backgroundColor: isSelected
-                        ? colors.primarySurface
-                        : pressed
-                        ? colors.hoverOverlay
-                        : "transparent",
-                    })}
+                      backgroundColor: isSelected ? colors.primarySurface : "transparent",
+                    }}
                   >
                     <Text
                       style={{
@@ -164,7 +158,7 @@ export default function SelectField({
                       {o.label}
                     </Text>
                     {isSelected ? <Check color={colors.primary} size={18} /> : null}
-                  </Pressable>
+                  </TouchableOpacity>
                 );
               })
             )}

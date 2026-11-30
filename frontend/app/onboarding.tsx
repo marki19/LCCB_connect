@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, View, Text, Pressable, StyleSheet, ActivityIndicator } from "react-native";
+import { ScrollView, View, Text, Pressable, ActivityIndicator, useWindowDimensions, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { ChevronRight, ArrowLeft } from "lucide-react-native";
+import { ChevronRight, ArrowLeft, Check, Shield, CheckCircle2 } from "lucide-react-native";
 import { useAuth } from "../src/contexts/AuthContext";
 import { useTheme } from "../src/contexts/ThemeContext";
 import { useToast } from "../src/contexts/ToastContext";
@@ -75,6 +75,8 @@ export default function OnboardingScreen() {
   const { refreshProfile, profile } = useAuth();
   const { colors } = useTheme();
   const { showToast } = useToast();
+  const { width } = useWindowDimensions();
+  const isLandscape = width >= 768;
 
   const [mine, setMine] = useState<MineResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -277,7 +279,7 @@ export default function OnboardingScreen() {
                   marginBottom: SPACE.x5,
                 }}
               >
-                <Text style={{ fontSize: 28 }}>🛡️</Text>
+                <Shield size={28} color={colors.brand} strokeWidth={2} />
               </View>
               <Text style={{ ...TYPE.h1, color: colors.ink, textAlign: "center" }}>
                 {isSuperadmin ? "Superadmin access" : "Administrator access"}
@@ -286,7 +288,15 @@ export default function OnboardingScreen() {
                 Admin accounts do not require verification. You have full access already.
               </Text>
               <View style={{ marginTop: SPACE.x6, alignSelf: "stretch" }}>
-                <Button label="Continue to app" fullWidth size="lg" onPress={() => router.replace("/(tabs)/")} />
+                <Button
+                  label="Continue to app"
+                  fullWidth
+                  size="lg"
+                  onPress={async () => {
+                    await refreshProfile().catch(() => {});
+                    router.replace("/(tabs)/");
+                  }}
+                />
               </View>
             </Card>
           </Reveal>
@@ -343,7 +353,7 @@ export default function OnboardingScreen() {
                   { label: "Department", value: mine.request?.department_name },
                   { label: "Course", value: mine.request?.course_name },
                   { label: "Year level", value: mine.request?.year_level },
-                  { label: "Birthdate", value: mine.request?.birthdate },
+                  { label: "Birthdate", value: mine.request?.birthdate ? String(mine.request.birthdate).slice(0, 10) : undefined },
                 ].map((row) => (
                   <View
                     key={row.label}
@@ -369,7 +379,18 @@ export default function OnboardingScreen() {
               </View>
 
               <View style={{ marginTop: SPACE.x6 }}>
-                <Button label="Back to app" variant="secondary" fullWidth onPress={() => router.back()} />
+                <Button
+                  label="Back to app"
+                  variant="secondary"
+                  fullWidth
+                  onPress={() => {
+                    if (router.canGoBack()) {
+                      router.back();
+                    } else {
+                      router.replace("/(tabs)/");
+                    }
+                  }}
+                />
               </View>
             </Card>
           </Reveal>
@@ -395,7 +416,7 @@ export default function OnboardingScreen() {
                   marginBottom: SPACE.x5,
                 }}
               >
-                <Text style={{ fontSize: 28 }}>✅</Text>
+                <CheckCircle2 size={28} color={colors.jade} strokeWidth={2.2} />
               </View>
               <Text style={{ ...TYPE.h1, color: colors.ink, textAlign: "center" }}>You&apos;re verified</Text>
               <Text
@@ -410,7 +431,15 @@ export default function OnboardingScreen() {
                 Your identity has been verified. You now have full access to post, message, and connect.
               </Text>
               <View style={{ marginTop: SPACE.x6, alignSelf: "stretch" }}>
-                <Button label="Continue to app" fullWidth size="lg" onPress={() => router.replace("/(tabs)/")} />
+                <Button
+                  label="Continue to app"
+                  fullWidth
+                  size="lg"
+                  onPress={async () => {
+                    await refreshProfile().catch(() => {});
+                    router.replace("/(tabs)/");
+                  }}
+                />
               </View>
             </Card>
           </Reveal>
@@ -419,8 +448,211 @@ export default function OnboardingScreen() {
     );
   }
 
+  const canSwitchRole = Boolean(mine?.selectable_roles?.length && !mine?.request);
+  const currentStep = needsRole ? 1 : 2;
+  const roleInfo = ROLE_CHOICES.find((c) => c.role === role);
+
+  const renderStepSidebar = () => (
+    <Card
+      style={{
+        width: 320,
+        padding: SPACE.x6,
+        justifyContent: "space-between",
+        alignSelf: "stretch",
+      }}
+    >
+      <View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.x3, marginBottom: SPACE.x6 }}>
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: RADIUS.md,
+              backgroundColor: colors.panelInset,
+              borderWidth: 1,
+              borderColor: colors.line,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Image
+              source={require("../assets/images/logo-seal.png")}
+              style={{ width: 28, height: 28 }}
+              resizeMode="contain"
+            />
+          </View>
+          <View>
+            <Text style={{ ...TYPE.micro, color: colors.brand }}>ONBOARDING</Text>
+            <Text style={{ ...TYPE.bodyStrong, color: colors.ink }}>LCCB Connect</Text>
+          </View>
+        </View>
+
+        <Text style={{ ...TYPE.h2, color: colors.ink }}>
+          {needsRole ? "Choose your role" : "Verify your identity"}
+        </Text>
+        <Text style={{ ...TYPE.caption, color: colors.inkSoft, marginTop: SPACE.x1, lineHeight: 19 }}>
+          {needsRole
+            ? "Select your campus role so your request is routed to the right reviewer."
+            : "Complete your details below. Posting unlocks once approved."}
+        </Text>
+
+        {/* Step pagination */}
+        <View style={{ marginTop: SPACE.x6, gap: SPACE.x3 }}>
+          {[
+            { step: 1, title: "Select role", subtitle: roleInfo?.title || "Student, faculty, or dept. admin" },
+            { step: 2, title: "Identity details", subtitle: "School ID, department & info" },
+          ].map((item) => {
+            const active = currentStep === item.step;
+            const completed = currentStep > item.step;
+            const clickable = item.step === 1 && currentStep === 2 && canSwitchRole;
+
+            return (
+              <Pressable
+                key={item.step}
+                disabled={!clickable}
+                onPress={() => {
+                  if (clickable) setPreviewRole(null);
+                }}
+                style={({ pressed }) => ({
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: SPACE.x3,
+                  padding: SPACE.x3,
+                  borderRadius: RADIUS.md,
+                  borderWidth: 1,
+                  borderColor: active ? colors.brand : colors.line,
+                  backgroundColor: active ? colors.brandWash : colors.panelInset,
+                  opacity: pressed && clickable ? 0.8 : 1,
+                })}
+              >
+                <View
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
+                    backgroundColor: completed
+                      ? colors.jade
+                      : active
+                        ? colors.brand
+                        : colors.surface,
+                    borderWidth: active || completed ? 0 : 1,
+                    borderColor: colors.line,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {completed ? (
+                    <Check size={14} color="#FFFFFF" strokeWidth={2.5} />
+                  ) : (
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "800",
+                        color: active ? "#FFFFFF" : colors.inkSoft,
+                      }}
+                    >
+                      {item.step}
+                    </Text>
+                  )}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ ...TYPE.caption, fontWeight: "700", color: colors.ink }}>
+                    {item.title}
+                  </Text>
+                  <Text style={{ ...TYPE.caption, fontSize: 11, color: colors.inkSoft }} numberOfLines={1}>
+                    {item.subtitle}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={{ gap: SPACE.x2 }}>
+        {currentStep === 2 && canSwitchRole ? (
+          <Button
+            label="← Change role"
+            variant="secondary"
+            fullWidth
+            onPress={() => setPreviewRole(null)}
+          />
+        ) : null}
+        <Button
+          label="Skip for now"
+          variant="ghost"
+          fullWidth
+          onPress={handleSkip}
+        />
+      </View>
+    </Card>
+  );
+
   // No role yet — the account chooses what it is before the form makes sense.
   if (needsRole) {
+    if (isLandscape) {
+      return (
+        <OnboardingWrapper intensity="medium">
+          <View
+            style={{
+              flex: 1,
+              flexDirection: "row",
+              width: "100%",
+              maxWidth: 1180,
+              alignSelf: "center",
+              padding: SPACE.x6,
+              gap: SPACE.x6,
+              alignItems: "center",
+            }}
+          >
+            {renderStepSidebar()}
+            <View style={{ flex: 1, justifyContent: "center" }}>
+              <Reveal style={{ width: "100%", maxWidth: 680, alignSelf: "center" }}>
+                <Text style={{ ...TYPE.h1, color: colors.ink }}>What are you at LCCB?</Text>
+                <Text style={{ ...TYPE.body, color: colors.inkSoft, marginTop: SPACE.x1, marginBottom: SPACE.x5 }}>
+                  Step 1 of 2 · Choose the role you want to verify.
+                </Text>
+                <Card style={{ padding: 0, overflow: "hidden" }}>
+                  {ROLE_CHOICES.map((choice, index) => (
+                    <Pressable
+                      key={choice.role}
+                      onPress={() => setPreviewRole(choice.role)}
+                      accessibilityRole="button"
+                      accessibilityLabel={choice.title}
+                      style={({ pressed, hovered }: any) => ({
+                        paddingHorizontal: SPACE.x6,
+                        paddingVertical: SPACE.x5,
+                        borderTopWidth: index === 0 ? 0 : 1,
+                        borderTopColor: colors.line,
+                        backgroundColor: hovered || pressed ? colors.panelInset : "transparent",
+                      })}
+                    >
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: SPACE.x4,
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ ...TYPE.bodyStrong, fontSize: 16, color: colors.ink }}>{choice.title}</Text>
+                          <Text style={{ ...TYPE.caption, color: colors.inkSoft, marginTop: 3 }}>
+                            {choice.blurb}
+                          </Text>
+                        </View>
+                        <ChevronRight size={20} color={colors.inkFaint} />
+                      </View>
+                    </Pressable>
+                  ))}
+                </Card>
+              </Reveal>
+            </View>
+          </View>
+        </OnboardingWrapper>
+      );
+    }
+
     return (
       <OnboardingWrapper intensity="medium">
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: SPACE.x6 }}>
@@ -444,6 +676,7 @@ export default function OnboardingScreen() {
                 <Text style={{ ...TYPE.bodyStrong, color: colors.ink }}>Back</Text>
               </Pressable>
 
+              <Text style={{ ...TYPE.micro, color: colors.brand, marginBottom: SPACE.x1 }}>STEP 1 OF 2</Text>
               <Text style={{ ...TYPE.h1, color: colors.ink }}>What are you at LCCB?</Text>
               <Text style={{ ...TYPE.body, color: colors.inkSoft, marginTop: SPACE.x2, marginBottom: SPACE.x6 }}>
                 This decides who reviews your request.
@@ -512,10 +745,68 @@ export default function OnboardingScreen() {
   }
 
   // Unverified or declined — show the form
+  const noticeModal = (
+    <Modal visible={!!notice} onClose={() => setNotice(null)} maxWidth={440} accessibilityLabel={notice?.title ?? "Notice"}>
+      <View style={{ padding: SPACE.x6 }}>
+        <Text style={{ ...TYPE.h2, color: colors.ink }}>{notice?.title}</Text>
+        <Text style={{ ...TYPE.body, color: colors.inkSoft, marginTop: SPACE.x2 }}>{notice?.message}</Text>
+        <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: SPACE.x5 }}>
+          <Button label="Got it" onPress={() => setNotice(null)} />
+        </View>
+      </View>
+    </Modal>
+  );
+
+  if (isLandscape) {
+    return (
+      <OnboardingWrapper intensity="medium">
+        <View
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            width: "100%",
+            maxWidth: 1180,
+            alignSelf: "center",
+            padding: SPACE.x6,
+            gap: SPACE.x6,
+            alignItems: "center",
+          }}
+        >
+          {renderStepSidebar()}
+          <View style={{ flex: 1, justifyContent: "center" }}>
+            <VerificationForm
+              role={role}
+              fields={mine?.fields ?? null}
+              schoolAccount={mine?.school_account ?? false}
+              initialValues={initialValues}
+              fullNameLocked={fullNameLocked}
+              requestStatus={requestStatus}
+              declineNote={mine?.request?.note ?? null}
+              onSendOtp={handleSendOtp}
+              onSubmit={handleSubmit}
+              onSkip={handleSkip}
+              onChangeRole={canSwitchRole ? () => setPreviewRole(null) : undefined}
+              embedded
+            />
+          </View>
+        </View>
+        {noticeModal}
+      </OnboardingWrapper>
+    );
+  }
+
   return (
     <OnboardingWrapper intensity="medium">
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: SPACE.x4, paddingBottom: SPACE.x10 }}>
         <View style={{ width: "100%", maxWidth: 540, alignSelf: "center" }}>
+          {canSwitchRole ? (
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: SPACE.x3 }}>
+              <Text style={{ ...TYPE.micro, color: colors.brand }}>STEP 2 OF 2 · {roleInfo?.title?.toUpperCase() || role.toUpperCase()}</Text>
+              <Pressable onPress={() => setPreviewRole(null)} hitSlop={8}>
+                <Text style={{ ...TYPE.caption, fontWeight: "700", color: colors.brand }}>Change role</Text>
+              </Pressable>
+            </View>
+          ) : null}
           <VerificationForm
             role={role}
             fields={mine?.fields ?? null}
@@ -528,16 +819,7 @@ export default function OnboardingScreen() {
             onSubmit={handleSubmit}
             onSkip={handleSkip}
           />
-
-          <Modal visible={!!notice} onClose={() => setNotice(null)} maxWidth={440} accessibilityLabel={notice?.title ?? "Notice"}>
-            <View style={{ padding: SPACE.x6 }}>
-              <Text style={{ ...TYPE.h2, color: colors.ink }}>{notice?.title}</Text>
-              <Text style={{ ...TYPE.body, color: colors.inkSoft, marginTop: SPACE.x2 }}>{notice?.message}</Text>
-              <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: SPACE.x5 }}>
-                <Button label="Got it" onPress={() => setNotice(null)} />
-              </View>
-            </View>
-          </Modal>
+          {noticeModal}
         </View>
       </ScrollView>
     </OnboardingWrapper>

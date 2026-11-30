@@ -5,13 +5,13 @@ import {
   TextInput,
   ScrollView,
   Pressable,
-  ActivityIndicator,
   StyleSheet,
-  Alert,
+  Image,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { LogOut, Shield, ChevronDown } from "lucide-react-native";
+import { LogOut } from "lucide-react-native";
 import { useAuth } from "../src/contexts/AuthContext";
 import { useTheme } from "../src/contexts/ThemeContext";
 import { RADIUS, SPACE, TYPE } from "../src/lib/tokens";
@@ -51,11 +51,18 @@ export default function GuestDeclarationScreen() {
   const router = useRouter();
   const { profile, signOut, refreshProfile } = useAuth();
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const isLandscape = width >= 768;
 
-  const [affiliationType, setAffiliationType] = useState<AffiliationType>("researcher");
-  const [affiliationName, setAffiliationName] = useState("");
-  const [purpose, setPurpose] = useState("");
-  const [location, setLocation] = useState("");
+  const isDeclinedResubmit =
+    profile?.role === "guest" && profile?.verification_status === "unverified";
+
+  const [affiliationType, setAffiliationType] = useState<AffiliationType>(
+    ((profile as any)?.guest_affiliation_type as AffiliationType) || "researcher"
+  );
+  const [affiliationName, setAffiliationName] = useState((profile as any)?.guest_affiliation_name || "");
+  const [purpose, setPurpose] = useState((profile as any)?.guest_purpose || "");
+  const [location, setLocation] = useState((profile as any)?.guest_location || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -93,12 +100,158 @@ export default function GuestDeclarationScreen() {
     }
   };
 
+  const affiliationSection = (
+    <View style={isLandscape ? { flex: 1 } : undefined}>
+      <Text style={[styles.label, { color: colors.ink }]}>Affiliation Type</Text>
+      <View style={[styles.optionsWrap, isLandscape && { gap: 8, marginBottom: 0 }]}>
+        {AFFILIATION_OPTIONS.map((opt) => {
+          const selected = affiliationType === opt.value;
+          return (
+            <Pressable
+              key={opt.value}
+              onPress={() => setAffiliationType(opt.value)}
+              style={[
+                styles.optionCard,
+                isLandscape && { padding: 10 },
+                {
+                  borderColor: selected ? colors.brand : colors.border,
+                  backgroundColor: selected ? ((colors as any).brandMuted || "rgba(29, 78, 216, 0.08)") : colors.surface,
+                },
+              ]}
+            >
+              <View style={styles.radioRow}>
+                <View
+                  style={[
+                    styles.radioCircle,
+                    { borderColor: selected ? colors.brand : colors.inkFaint },
+                  ]}
+                >
+                  {selected && <View style={[styles.radioDot, { backgroundColor: colors.brand }]} />}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.optionLabel, { color: colors.ink }]}>{opt.label}</Text>
+                  <Text style={[styles.optionDesc, { color: colors.inkFaint }]}>{opt.desc}</Text>
+                </View>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+
+  const detailsSection = (
+    <View style={isLandscape ? { flex: 1, justifyContent: "space-between" } : undefined}>
+      <View>
+        {/* Affiliation / Institution Name */}
+        <View style={[styles.inputGroup, isLandscape && { marginBottom: 14 }]}>
+          <Text style={[styles.label, { color: colors.ink }]}>
+            Institution / Organization Name <Text style={{ color: (colors as any).dangerText || "#DC2626" }}>*</Text>
+          </Text>
+          <TextInput
+            value={affiliationName}
+            onChangeText={setAffiliationName}
+            placeholder="e.g. University of the Philippines, DOST, Tech Corp"
+            placeholderTextColor={colors.inkFaint}
+            style={[
+              styles.input,
+              {
+                color: colors.ink,
+                borderColor: colors.border,
+                backgroundColor: colors.surfaceSunken,
+              },
+            ]}
+            maxLength={200}
+          />
+        </View>
+
+        {/* Purpose */}
+        <View style={[styles.inputGroup, isLandscape && { marginBottom: 14 }]}>
+          <Text style={[styles.label, { color: colors.ink }]}>
+            Purpose of Access <Text style={{ color: (colors as any).dangerText || "#DC2626" }}>*</Text>
+          </Text>
+          <TextInput
+            value={purpose}
+            onChangeText={setPurpose}
+            placeholder="Please describe why you need access to LCCB research and repositories..."
+            placeholderTextColor={colors.inkFaint}
+            multiline
+            numberOfLines={isLandscape ? 3 : 4}
+            style={[
+              styles.textArea,
+              isLandscape && { minHeight: 88 },
+              {
+                color: colors.ink,
+                borderColor: colors.border,
+                backgroundColor: colors.surfaceSunken,
+              },
+            ]}
+            maxLength={500}
+          />
+          <Text style={[styles.charCount, { color: colors.inkFaint }]}>
+            {purpose.length}/500
+          </Text>
+        </View>
+
+        {/* Location (optional) */}
+        <View style={[styles.inputGroup, isLandscape && { marginBottom: 16 }]}>
+          <Text style={[styles.label, { color: colors.ink }]}>
+            Location <Text style={[styles.optionalText, { color: colors.inkFaint }]}>— optional</Text>
+          </Text>
+          <TextInput
+            value={location}
+            onChangeText={setLocation}
+            placeholder="e.g. Bacolod City, Philippines"
+            placeholderTextColor={colors.inkFaint}
+            style={[
+              styles.input,
+              {
+                color: colors.ink,
+                borderColor: colors.border,
+                backgroundColor: colors.surfaceSunken,
+              },
+            ]}
+            maxLength={200}
+          />
+        </View>
+      </View>
+
+      <Button
+        label={loading ? "Submitting Request…" : "Submit Access Request"}
+        variant="primary"
+        size="lg"
+        onPress={handleSubmit}
+        disabled={loading}
+        style={styles.submitBtn}
+      />
+    </View>
+  );
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.surfacePage }]}>
       <View style={[styles.topBar, { borderBottomColor: colors.border, backgroundColor: colors.surface }]}>
         <View style={styles.topBarTitleRow}>
-          <Shield size={20} color={colors.brand} />
-          <Text style={[styles.topBarTitle, { color: colors.ink }]}>LCCB Connect</Text>
+          <View
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: RADIUS.sm,
+              backgroundColor: colors.panelInset,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Image
+              source={require("../assets/images/logo-seal.png")}
+              style={{ width: 22, height: 22 }}
+              resizeMode="contain"
+            />
+          </View>
+          <Text style={[styles.topBarTitle, { color: colors.ink }]}>
+            LCCB <Text style={{ color: colors.brand }}>Connect</Text>
+          </Text>
         </View>
         <Pressable
           onPress={() => signOut()}
@@ -110,139 +263,76 @@ export default function GuestDeclarationScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: colors.ink }]}>Request Guest Access</Text>
-          <Text style={[styles.subtitle, { color: colors.inkFaint }]}>
-            Since your account is not an @lccbonline.edu.ph address, you can request read-only guest
-            access to view campus repositories, capstones, and publications.
-          </Text>
+      {isLandscape ? (
+        <View
+          style={{
+            flex: 1,
+            width: "100%",
+            maxWidth: 1120,
+            alignSelf: "center",
+            justifyContent: "center",
+            paddingHorizontal: 28,
+            paddingVertical: 16,
+          }}
+        >
+          <View style={{ marginBottom: 14 }}>
+            <Text style={[styles.title, { color: colors.ink, marginBottom: 4 }]}>Request Guest Access</Text>
+            <Text style={[styles.subtitle, { color: colors.inkFaint }]}>
+              Since your account is not an @lccbonline.edu.ph address, you can request read-only guest
+              access to view campus repositories, capstones, and publications.
+            </Text>
+          </View>
+
+          {isDeclinedResubmit && !error ? (
+            <View style={[styles.errorBanner, { maxWidth: "100%", backgroundColor: colors.accentWash || "rgba(234, 179, 8, 0.14)", borderWidth: 1, borderColor: colors.accent }]}>
+              <Text style={[styles.errorText, { color: colors.accentText || colors.ink }]}>
+                Your previous guest access request was declined. Update your details below to resubmit.
+              </Text>
+            </View>
+          ) : null}
+
+          {error && (
+            <View style={[styles.errorBanner, { maxWidth: "100%", backgroundColor: (colors as any).dangerLight || "#FEE2E2" }]}>
+              <Text style={[styles.errorText, { color: (colors as any).dangerText || "#DC2626" }]}>{error}</Text>
+            </View>
+          )}
+
+          <Card style={{ width: "100%", padding: 24, flexDirection: "row", gap: 28, alignItems: "stretch" }}>
+            {affiliationSection}
+            <View style={{ width: 1, backgroundColor: colors.border }} />
+            {detailsSection}
+          </Card>
         </View>
-
-        {error && (
-          <View style={[styles.errorBanner, { backgroundColor: (colors as any).dangerLight || "#FEE2E2" }]}>
-            <Text style={[styles.errorText, { color: (colors as any).dangerText || "#DC2626" }]}>{error}</Text>
-          </View>
-        )}
-
-        <Card style={styles.card}>
-          {/* Affiliation Type */}
-          <Text style={[styles.label, { color: colors.ink }]}>Affiliation Type</Text>
-          <View style={styles.optionsWrap}>
-            {AFFILIATION_OPTIONS.map((opt) => {
-              const selected = affiliationType === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => setAffiliationType(opt.value)}
-                  style={[
-                    styles.optionCard,
-                    {
-                      borderColor: selected ? colors.brand : colors.border,
-                      backgroundColor: selected ? ((colors as any).brandMuted || "rgba(29, 78, 216, 0.08)") : colors.surface,
-                    },
-                  ]}
-                >
-                  <View style={styles.radioRow}>
-                    <View
-                      style={[
-                        styles.radioCircle,
-                        { borderColor: selected ? colors.brand : colors.inkFaint },
-                      ]}
-                    >
-                      {selected && <View style={[styles.radioDot, { backgroundColor: colors.brand }]} />}
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.optionLabel, { color: colors.ink }]}>{opt.label}</Text>
-                      <Text style={[styles.optionDesc, { color: colors.inkFaint }]}>{opt.desc}</Text>
-                    </View>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* Affiliation / Institution Name */}
-          <View style={styles.inputGroup}>
-            <Text style={[styles.label, { color: colors.ink }]}>
-              Institution / Organization Name <Text style={{ color: (colors as any).dangerText || "#DC2626" }}>*</Text>
-            </Text>
-            <TextInput
-              value={affiliationName}
-              onChangeText={setAffiliationName}
-              placeholder="e.g. University of the Philippines, DOST, Tech Corp"
-              placeholderTextColor={colors.inkFaint}
-              style={[
-                styles.input,
-                {
-                  color: colors.ink,
-                  borderColor: colors.border,
-                  backgroundColor: colors.surfaceSunken,
-                },
-              ]}
-              maxLength={200}
-            />
-          </View>
-
-          {/* Purpose */}
-          <View style={styles.inputGroup}>
-            <Text style={[styles.label, { color: colors.ink }]}>
-              Purpose of Access <Text style={{ color: (colors as any).dangerText || "#DC2626" }}>*</Text>
-            </Text>
-            <TextInput
-              value={purpose}
-              onChangeText={setPurpose}
-              placeholder="Please describe why you need access to LCCB research and repositories..."
-              placeholderTextColor={colors.inkFaint}
-              multiline
-              numberOfLines={4}
-              style={[
-                styles.textArea,
-                {
-                  color: colors.ink,
-                  borderColor: colors.border,
-                  backgroundColor: colors.surfaceSunken,
-                },
-              ]}
-              maxLength={500}
-            />
-            <Text style={[styles.charCount, { color: colors.inkFaint }]}>
-              {purpose.length}/500
+      ) : (
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View style={styles.header}>
+            <Text style={[styles.title, { color: colors.ink }]}>Request Guest Access</Text>
+            <Text style={[styles.subtitle, { color: colors.inkFaint }]}>
+              Since your account is not an @lccbonline.edu.ph address, you can request read-only guest
+              access to view campus repositories, capstones, and publications.
             </Text>
           </View>
 
-          {/* Location (optional) */}
-          <View style={styles.inputGroup}>
-            <Text style={[styles.label, { color: colors.ink }]}>
-              Location <Text style={[styles.optionalText, { color: colors.inkFaint }]}>— optional</Text>
-            </Text>
-            <TextInput
-              value={location}
-              onChangeText={setLocation}
-              placeholder="e.g. Bacolod City, Philippines"
-              placeholderTextColor={colors.inkFaint}
-              style={[
-                styles.input,
-                {
-                  color: colors.ink,
-                  borderColor: colors.border,
-                  backgroundColor: colors.surfaceSunken,
-                },
-              ]}
-              maxLength={200}
-            />
-          </View>
+          {isDeclinedResubmit && !error ? (
+            <View style={[styles.errorBanner, { maxWidth: "100%", backgroundColor: colors.accentWash || "rgba(234, 179, 8, 0.14)", borderWidth: 1, borderColor: colors.accent }]}>
+              <Text style={[styles.errorText, { color: colors.accentText || colors.ink }]}>
+                Your previous guest access request was declined. Update your details below to resubmit.
+              </Text>
+            </View>
+          ) : null}
 
-          <Button
-            label={loading ? "Submitting Request…" : "Submit Access Request"}
-            variant="primary"
-            size="lg"
-            onPress={handleSubmit}
-            disabled={loading}
-            style={styles.submitBtn}
-          />
-        </Card>
-      </ScrollView>
+          {error && (
+            <View style={[styles.errorBanner, { backgroundColor: (colors as any).dangerLight || "#FEE2E2" }]}>
+              <Text style={[styles.errorText, { color: (colors as any).dangerText || "#DC2626" }]}>{error}</Text>
+            </View>
+          )}
+
+          <Card style={styles.card}>
+            {affiliationSection}
+            {detailsSection}
+          </Card>
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }

@@ -148,12 +148,9 @@ const decline = async (id, decidedBy, note = null) => {
 
     await client.query(
       `UPDATE public.profiles
-          SET verification_status = 'declined',
-              suspended_at = NOW(),
-              suspended_by = $2,
-              suspended_until = NULL
+          SET verification_status = 'unverified'
         WHERE id = $1;`,
-      [request.user_id, decidedBy]
+      [request.user_id]
     );
 
     return updated.rows[0];

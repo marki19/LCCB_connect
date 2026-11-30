@@ -11,6 +11,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../contexts/ThemeContext";
 import { elevation, MOTION, RADIUS, SPACE } from "../../lib/tokens";
 
@@ -56,6 +57,7 @@ export default function Modal({
 }: ModalProps) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
 
   // Mount while visible, and stay mounted until the exit animation finishes.
   const [shown, setShown] = useState(visible);
@@ -204,6 +206,7 @@ export default function Modal({
                 borderTopRightRadius: asSheet ? RADIUS.xxl : RADIUS.xl,
                 borderBottomLeftRadius: asSheet ? 0 : RADIUS.xl,
                 borderBottomRightRadius: asSheet ? 0 : RADIUS.xl,
+                paddingBottom: asSheet ? Math.max(insets.bottom, 20) : 0,
                 ...elevation("lg", colors),
                 opacity: progressAnim,
                 transform: [

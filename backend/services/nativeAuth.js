@@ -19,9 +19,17 @@ if (!process.env.JWT_SECRET && process.env.NODE_ENV !== "test") {
 const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === "test" ? "test-jwt-secret-for-unit-tests" : "");
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || (JWT_SECRET ? JWT_SECRET + "-refresh" : "");
 
-// Standard expirations: 15-minute access token for all roles (refresh handles rotation)
+// Standard expirations: 15-minute access token for all roles (refresh handles rotation).
+// Privileged roles (departmentAdmin, admin, superadmin) expire after 24 hours so they
+// must re-authenticate daily; regular accounts keep a 30-day refresh window.
 const ACCESS_TTL_SEC = 15 * 60; // 15 minutes
 const REFRESH_TTL_SEC = 30 * 24 * 60 * 60; // 30 days
+const ADMIN_REFRESH_TTL_SEC = 24 * 60 * 60; // 24 hours
+
+function isPrivilegedRole(role) {
+  const norm = typeof role === "string" ? role.toLowerCase().replace(/[-_]/g, "") : "";
+  return norm === "departmentadmin" || norm === "admin" || norm === "superadmin";
+}
 
 /**
  * Persists a refresh token jti row to the database.
@@ -113,9 +121,16 @@ async function verifyPassword(plaintext, hash) {
  * Mint access and refresh tokens matching Supabase's payload conventions so
  * existing client apps, components, and middlewares continue working untouched.
  */
-async function signTokens(user, { aal = "aal1" } = {}) {
+async function signTokens(user, { aal = "aal1", sessionExp = null } = {}) {
   const nowSec = Math.floor(Date.now() / 1000);
   const expiresAt = nowSec + ACCESS_TTL_SEC;
+  const privileged = isPrivilegedRole(user?.role);
+  const ttlSec = privileged ? ADMIN_REFRESH_TTL_SEC : REFRESH_TTL_SEC;
+  const maxSessionExp = privileged
+    ? typeof sessionExp === "number" && sessionExp > 0
+      ? Math.min(sessionExp, nowSec + ADMIN_REFRESH_TTL_SEC)
+      : nowSec + ADMIN_REFRESH_TTL_SEC
+    : null;
 
   const accessPayload = {
     sub: user.id,
@@ -133,6 +148,7 @@ async function signTokens(user, { aal = "aal1" } = {}) {
       role: user.role || "user",
     },
     aal,
+    ...(maxSessionExp ? { session_exp: maxSessionExp } : {}),
     iat: nowSec,
     exp: expiresAt,
   };
@@ -140,7 +156,7 @@ async function signTokens(user, { aal = "aal1" } = {}) {
   const accessToken = jwt.sign(accessPayload, JWT_SECRET);
 
   const jti = crypto.randomUUID();
-  const refreshExpiresSec = nowSec + REFRESH_TTL_SEC;
+  const refreshExpiresSec = maxSessionExp ?? nowSec + ttlSec;
   const refreshExpiresAt = new Date(refreshExpiresSec * 1000);
 
   const refreshPayload = {
@@ -148,6 +164,7 @@ async function signTokens(user, { aal = "aal1" } = {}) {
     jti,
     aal,
     token_type: "refresh",
+    ...(maxSessionExp ? { session_exp: maxSessionExp } : {}),
     iat: nowSec,
     exp: refreshExpiresSec,
   };
@@ -192,6 +209,7 @@ function verifyAccessToken(token) {
       user_metadata: decoded.user_metadata || {},
       app_metadata: decoded.app_metadata || {},
       aal: decoded.aal || "aal1",
+      session_exp: typeof decoded.session_exp === "number" ? decoded.session_exp : undefined,
       exp: decoded.exp,
     };
   } catch {
@@ -230,5 +248,7 @@ module.exports = {
   JWT_SECRET,
   ACCESS_TTL_SEC,
   REFRESH_TTL_SEC,
+  ADMIN_REFRESH_TTL_SEC,
+  isPrivilegedRole,
 };
 

@@ -49,7 +49,7 @@ const BREAKPOINT = 768;
 
 const TAB_ITEMS = [
   { name: "index", label: "Home", Icon: Home, isAction: false },
-  { name: "search", label: "Repository", Icon: BookOpen, isAction: false },
+  { name: "repositories", label: "Repository", Icon: BookOpen, isAction: false },
   { name: "create", label: "Create", Icon: Plus, isAction: true },
   { name: "notifications", label: "Notifications", Icon: Bell, isAction: false },
   { name: "profile", label: "Profile", Icon: User, isAction: false },
@@ -413,7 +413,7 @@ function MessagesSidebar({ unreadCount, activePeers, modeOf, colors, onOpenChat 
         >
           <Text style={[{ ...TYPE.caption, fontWeight: "700", color: tab === "chats" ? colors.brand : colors.inkFaint }]}>
             Chats
-            {(unreadCount > 0 || conversations.some((c) => c.unread)) && (
+            {unreadCount > 0 && (
               <Text style={styles.messagesBadge}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
             )}
           </Text>

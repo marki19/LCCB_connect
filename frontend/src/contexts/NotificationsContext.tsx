@@ -71,9 +71,17 @@ async function fetchPage() {
 }
 
 export function NotificationsProvider({ children }: { children: React.ReactNode }) {
-  const { session, isGuest } = useAuth();
+  const { session, profile, isGuest } = useAuth();
   const userId = session?.user?.id ?? null;
-  const enabled = Boolean(userId) && !isGuest;
+  const role = (profile?.role || "").toLowerCase();
+  const isApproved =
+    profile?.verification_status === "verified" ||
+    profile?.verification_status === "approved";
+  const isPendingGuest =
+    Boolean(profile) &&
+    (role === "guest" || (role === "user" && profile?.account_kind === "outsider")) &&
+    !isApproved;
+  const enabled = Boolean(userId) && !isGuest && Boolean(profile) && !isPendingGuest;
   const activeUserId = enabled ? userId : null;
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -121,7 +129,10 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       })
       .catch((err: any) => {
         if (cancelled) return;
-        if (err?.status === 429) {
+        if (err?.code === "guest_pending") {
+          setNotifications([]);
+          setUnreadCount(0);
+        } else if (err?.status === 429) {
           console.warn("Rate limited loading notifications, will retry later.");
         } else {
           console.error("Failed to load notifications:", err);

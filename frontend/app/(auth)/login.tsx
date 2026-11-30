@@ -10,7 +10,6 @@ import {
   signInWithIdentifier,
   signInWithGoogle,
   completeMfaChallenge,
-  installSession,
   type MfaEnrollmentRequiredResponse,
 } from "../../src/lib/auth";
 import AuthScaffold from "../../src/components/auth/AuthScaffold";
@@ -521,14 +520,17 @@ export default function LoginScreen() {
             size="lg"
           />
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Cancel verification"
-            onPress={cancelMfaChallenge}
-            style={({ pressed }) => ({ alignSelf: "center", marginTop: SPACE.x4, opacity: pressed ? 0.6 : 1 })}
-          >
-            <Text style={{ color: colors.textTertiary, fontWeight: "600", fontSize: 13 }}>Cancel</Text>
-          </Pressable>
+          <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: SPACE.x3 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel verification"
+              onPress={cancelMfaChallenge}
+              hitSlop={8}
+              style={({ pressed }) => ({ paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}
+            >
+              <Text style={{ color: colors.textTertiary, fontWeight: "600", fontSize: 13 }}>Cancel</Text>
+            </Pressable>
+          </View>
         </View>
       ) : (
         <View>
@@ -651,18 +653,8 @@ export default function LoginScreen() {
           setPendingEnrollment(null);
           setGeneralError("Admin accounts require multi-factor authentication to log in.");
         }}
-        onSuccess={async () => {
-          if (pendingEnrollment) {
-            try {
-              await installSession({
-                access_token: pendingEnrollment.access_token,
-                refresh_token: pendingEnrollment.refresh_token,
-                expires_at: pendingEnrollment.expires_at,
-              });
-            } catch (err: any) {
-              setGeneralError(err?.message || "Failed to finalize session after MFA setup");
-            }
-          }
+        onSuccess={() => {
+          // verifyMfaEnrollment already installed the elevated AAL2 session.
           setShowMfaEnrollModal(false);
           setPendingEnrollment(null);
         }}

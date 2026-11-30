@@ -113,23 +113,22 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         const title = isAnnouncement ? "Campus Announcement" : "LCCB Connect";
         const body = notif.message || (isAnnouncement ? "New campus announcement" : "New notification");
 
-        if (Platform.OS === "web") {
-          // Web: In-app toast banner
-          showToast({
-            title: isAnnouncement ? "Campus Announcement" : undefined,
-            message: body,
-            tone: isAnnouncement ? "success" : "info",
-            onPress: () => {
-              hideToast();
-              if (isAnnouncement && notif.target_id) {
-                router.push(`/post/${notif.target_id}` as any);
-              } else {
-                router.push("/(tabs)/notifications" as any);
-              }
-            },
-          });
-        } else {
-          // Mobile: Native OS notification that pops down and sits in phone drawer
+        showToast({
+          title: isAnnouncement ? "Campus Announcement" : undefined,
+          message: body,
+          tone: isAnnouncement ? "success" : "info",
+          onPress: () => {
+            hideToast();
+            if (isAnnouncement && notif.target_id) {
+              router.push(`/post/${notif.target_id}` as any);
+            } else {
+              router.push("/(tabs)/notifications" as any);
+            }
+          },
+        });
+
+        if (Platform.OS !== "web") {
+          // Mobile: also trigger native OS notification for drawer/background
           void presentLocalNotification({
             title,
             body,
@@ -169,37 +168,39 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, [showToast, hideToast, router, session?.user?.id]);
 
   const tone = activeToast?.tone || "success";
+  const isDesktop = Platform.OS === "web" && width >= 768;
 
-  // Visual tokens tailored to tone & matching the banner style
+  // Visual tokens tailored to tone
   const toneStyle = {
     success: {
-      border: colors.success,
-      surface: colors.successSurface || colors.brandWash,
+      accent: colors.success,
+      badgeBg: colors.successSurface || colors.jadeWash,
       text: colors.successText || colors.success,
-      defaultIcon: <CheckCircle2 size={18} color={colors.success} />,
+      defaultIcon: <CheckCircle2 size={16} color={colors.success} strokeWidth={2.2} />,
     },
     info: {
-      border: colors.primary,
-      surface: colors.primarySurface || colors.brandWash,
+      accent: colors.primary,
+      badgeBg: colors.primarySurface || colors.brandWash,
       text: colors.primary,
-      defaultIcon: <Bell size={18} color={colors.primary} />,
+      defaultIcon: <Bell size={16} color={colors.primary} strokeWidth={2.2} />,
     },
     error: {
-      border: colors.destructive,
-      surface: colors.destructiveSurface || colors.destructiveSurface,
+      accent: colors.destructive,
+      badgeBg: colors.destructiveSurface,
       text: colors.destructiveText || colors.destructive,
-      defaultIcon: <AlertCircle size={18} color={colors.destructive} />,
+      defaultIcon: <AlertCircle size={16} color={colors.destructive} strokeWidth={2.2} />,
     },
     warning: {
-      border: colors.gold,
-      surface: colors.goldSurface || colors.brandWash,
+      accent: colors.gold,
+      badgeBg: colors.goldSurface || colors.accentWash,
       text: colors.goldText || colors.warning,
-      defaultIcon: <AlertCircle size={18} color={colors.gold} />,
+      defaultIcon: <AlertCircle size={16} color={colors.gold} strokeWidth={2.2} />,
     },
   }[tone];
 
-  const topOffset = Math.max(insets.top, 12) + (Platform.OS === "web" ? 12 : 6);
-  const maxWidth = Math.min(640, width - 32);
+  const topOffset = Math.max(insets.top, 16) + 8;
+  const bottomOffset = Math.max(insets.bottom, 16) + 12;
+  const cardWidth = isDesktop ? Math.min(380, width - 48) : Math.min(420, width - 32);
 
   return (
     <ToastContext.Provider value={{ showToast, hideToast }}>
@@ -208,17 +209,28 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         <Animated.View
           style={[
             styles.container,
+            isDesktop
+              ? { top: topOffset, right: 24, left: undefined, alignItems: "flex-end" }
+              : { bottom: bottomOffset, left: 16, right: 16, alignItems: "center" },
             {
-              top: topOffset,
               opacity: anim,
-              transform: [
-                {
-                  translateY: anim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [-30, 0],
-                  }),
-                },
-              ],
+              transform: isDesktop
+                ? [
+                    {
+                      translateX: anim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [24, 0],
+                      }),
+                    },
+                  ]
+                : [
+                    {
+                      translateY: anim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [24, 0],
+                      }),
+                    },
+                  ],
             },
           ]}
           pointerEvents="box-none"
@@ -230,20 +242,21 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             style={[
               styles.toast,
               {
-                width: maxWidth,
-                backgroundColor: isDark ? colors.surface : colors.surfaceElevated,
-                borderColor: toneStyle.border,
+                width: cardWidth,
+                backgroundColor: isDark ? (colors.surfaceElevated || colors.surface) : colors.surfaceElevated,
+                borderColor: colors.borderStrong || colors.line,
+                borderLeftColor: toneStyle.accent,
               },
             ]}
           >
-            <View style={styles.iconContainer}>
+            <View style={[styles.iconBadge, { backgroundColor: toneStyle.badgeBg }]}>
               {activeToast.icon ?? toneStyle.defaultIcon}
             </View>
 
             <View style={styles.content}>
               {activeToast.title ? (
                 <Text
-                  style={[styles.title, { color: toneStyle.text }]}
+                  style={[styles.title, { color: colors.textPrimary }]}
                   numberOfLines={1}
                 >
                   {activeToast.title}
@@ -252,7 +265,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <Text
                 style={[
                   styles.message,
-                  { color: activeToast.title ? colors.textPrimary : toneStyle.text },
+                  { color: activeToast.title ? colors.textSecondary : colors.textPrimary },
                 ]}
                 numberOfLines={3}
               >
@@ -266,7 +279,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               style={styles.closeButton}
               accessibilityLabel="Dismiss notification"
             >
-              <X size={16} color={colors.textTertiary} />
+              <X size={15} color={colors.textTertiary} />
             </TouchableOpacity>
           </TouchableOpacity>
         </Animated.View>
@@ -278,27 +291,29 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   container: {
     position: "absolute",
-    left: 0,
-    right: 0,
     zIndex: 99999,
-    alignItems: "center",
   },
   toast: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1,
+    borderLeftWidth: 3,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 16,
+    elevation: 10,
   },
-  iconContainer: {
+  iconBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
     marginRight: 12,
-    marginTop: 2,
   },
   content: {
     flex: 1,
@@ -308,17 +323,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
     marginBottom: 2,
-    letterSpacing: 0.2,
   },
   message: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: "500",
     lineHeight: 18,
   },
   closeButton: {
-    marginLeft: 12,
-    marginTop: 2,
-    padding: 2,
+    marginLeft: 10,
+    padding: 4,
+    borderRadius: 6,
   },
 });
 

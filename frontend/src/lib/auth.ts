@@ -256,5 +256,43 @@ export async function unenrollMfa(
  * Lists enrolled MFA factors for the current user.
  */
 export async function listMfaFactors(): Promise<MfaFactor[]> {
-  return apiJson<MfaFactor[]>("/auth/mfa/list");
+  const res = await apiJson<{ factors?: MfaFactor[] } | MfaFactor[]>("/auth/mfa/list");
+  return Array.isArray(res) ? res : (res?.factors ?? []);
+}
+
+/**
+ * Elevates an authenticated AAL1 session to AAL2 using a 6-digit TOTP code.
+ */
+export async function elevateSessionWithMfa(code: string): Promise<void> {
+  const refreshToken = await getRefreshToken().catch(() => null);
+  const tokens = await apiJson<SessionTokens>("/auth/mfa/elevate", {
+    method: "POST",
+    body: JSON.stringify({
+      code,
+      ...(refreshToken ? { refresh_token: refreshToken } : {}),
+    }),
+  });
+
+  await installSession(tokens);
+}
+
+/**
+ * Decodes the JWT payload to check whether the current access token has `aal2`.
+ */
+export function isSessionAal2(accessToken?: string | null): boolean {
+  if (!accessToken || typeof accessToken !== "string") return false;
+  const parts = accessToken.split(".");
+  if (parts.length < 2) return false;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const json =
+      typeof globalThis.atob === "function"
+        ? globalThis.atob(padded)
+        : Buffer.from(padded, "base64").toString("utf8");
+    const payload = JSON.parse(json);
+    return payload?.aal === "aal2" || payload?.app_metadata?.aal === "aal2";
+  } catch {
+    return false;
+  }
 }

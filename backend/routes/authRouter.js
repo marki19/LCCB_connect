@@ -9,6 +9,7 @@ const {
   mfaEnroll,
   mfaEnrollVerify,
   mfaChallenge,
+  mfaElevate,
   mfaUnenroll,
   mfaList,
   logout,
@@ -149,6 +150,12 @@ router.post(
  * MFA Routes (require authentication)
  */
 router.use("/mfa", requireAuth, loadProfile);
+
+/**
+ * POST /api/auth/mfa/elevate
+ * Elevates an authenticated AAL1 session to AAL2 using a TOTP code.
+ */
+router.post("/mfa/elevate", mfaChallengeLimiter, mfaElevate);
 
 /**
  * POST /api/auth/mfa/enroll

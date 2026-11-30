@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { View, Text, ScrollView, KeyboardAvoidingView, Platform, TextInput } from "react-native";
+import { View, Text, ScrollView, KeyboardAvoidingView, Platform, TextInput, useWindowDimensions, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AlertCircle, Shield, Clock, CheckCircle2 } from "lucide-react-native";
 import { useTheme } from "../../contexts/ThemeContext";
-import { fetchDepartments, fetchCourses } from "../../lib/catalog";
+import { fetchDepartments, fetchCourses, fetchAcademicLevels } from "../../lib/catalog";
 import { buildFieldDefs, validateAll } from "../../lib/verification";
 import { RADIUS, SPACE, TYPE } from "../../lib/tokens";
 import type { Department, Course } from "../../types";
@@ -57,18 +57,11 @@ type Props = {
    * unverified (and posting stays locked server-side).
    */
   onSkip?: () => void;
+  /** Optional callback to switch role in onboarding step pagination. */
+  onChangeRole?: () => void;
+  /** Render without outer SafeAreaView/ScrollView when embedded in onboarding shell. */
+  embedded?: boolean;
 };
-
-/** Academic levels used when the server doesn't return them. */
-export const DEFAULT_ACADEMIC_LEVELS: SelectOption[] = [
-  { value: "1st Year", label: "1st Year" },
-  { value: "2nd Year", label: "2nd Year" },
-  { value: "3rd Year", label: "3rd Year" },
-  { value: "4th Year", label: "4th Year" },
-  { value: "5th Year", label: "5th Year" },
-  { value: "IBED", label: "IBED" },
-  { value: "Integrated Studies", label: "Integrated Studies" },
-];
 
 export default function VerificationForm({
   role,
@@ -81,12 +74,16 @@ export default function VerificationForm({
   onSendOtp,
   onSubmit,
   onSkip,
+  onChangeRole,
+  embedded = false,
 }: Props) {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const isLandscape = width >= 768;
 
   const [departments, setDepartments] = useState<Department[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
-  const [academicLevels] = useState<SelectOption[]>(DEFAULT_ACADEMIC_LEVELS);
+  const [academicLevels, setAcademicLevels] = useState<SelectOption[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState({ departments: false, courses: false, levels: false });
 
   const [form, setForm] = useState<Record<string, string>>({
@@ -156,9 +153,16 @@ export default function VerificationForm({
     []
   );
 
-  const loadLevels = useCallback(() => {
-    // Academic levels are statically configured in DEFAULT_ACADEMIC_LEVELS
-    setLoadingCatalog((l) => ({ ...l, levels: false }));
+  const loadLevels = useCallback(async () => {
+    setLoadingCatalog((l) => ({ ...l, levels: true }));
+    try {
+      const data = await fetchAcademicLevels();
+      setAcademicLevels(data.map((lvl) => ({ value: lvl.name, label: lvl.name })));
+    } catch {
+      setAcademicLevels([]);
+    } finally {
+      setLoadingCatalog((l) => ({ ...l, levels: false }));
+    }
   }, []);
 
   // Initial catalog load
@@ -196,9 +200,17 @@ export default function VerificationForm({
     } else if (key === "full_name") {
       cleanVal = value.replace(/[^\w\s.-]/gi, "");
     }
-    setForm((f) => ({ ...f, [key]: cleanVal }));
+    setForm((f) => ({
+      ...f,
+      [key]: cleanVal,
+      ...(key === "department_id" && cleanVal !== f.department_id ? { course_id: "" } : {}),
+    }));
     const err = validate(key, cleanVal);
-    setErrors((e) => ({ ...e, [key]: err ?? "" }));
+    setErrors((e) => ({
+      ...e,
+      [key]: err ?? "",
+      ...(key === "department_id" ? { course_id: "" } : {}),
+    }));
   };
 
   const handleBlur = (key: keyof typeof form) => {
@@ -448,286 +460,396 @@ export default function VerificationForm({
   }
 
   // Unverified or declined — editable form
+  const formContent = (
+    <View
+      style={{
+        width: "100%",
+        maxWidth: isLandscape ? 820 : 540,
+        alignSelf: "center",
+        paddingHorizontal: isLandscape ? 0 : SPACE.x4,
+      }}
+    >
+      <Reveal>
+        {!embedded ? (
+          <View style={{ alignItems: "center", marginBottom: isLandscape ? SPACE.x4 : SPACE.x6 }}>
+            <View
+              style={{
+                width: isLandscape ? 52 : 64,
+                height: isLandscape ? 52 : 64,
+                borderRadius: isLandscape ? 26 : 32,
+                backgroundColor: "#FFFFFF",
+                borderWidth: 2,
+                borderColor: colors.line,
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 4,
+                marginBottom: SPACE.x3,
+                overflow: "hidden",
+              }}
+            >
+              <Image
+                source={require("../../../assets/images/logo-seal.png")}
+                style={{ width: "100%", height: "100%" }}
+                resizeMode="contain"
+                accessibilityLabel="LCCB Connect seal"
+              />
+            </View>
+            <Text style={{ ...TYPE.h1, fontSize: isLandscape ? 22 : undefined, color: colors.ink, textAlign: "center" }}>
+              {requestStatus === "declined" ? "Resubmit verification" : "Verify your identity"}
+            </Text>
+            <Text
+              style={{
+                ...TYPE.body,
+                color: colors.inkSoft,
+                textAlign: "center",
+                marginTop: SPACE.x1,
+                maxWidth: 460,
+              }}
+            >
+              {requestStatus === "declined"
+                ? "Correct the information below and resubmit for review."
+                : "Enter your details so a reviewer can verify your identity."}
+            </Text>
+          </View>
+        ) : null}
+
+        <Card style={{ padding: isLandscape ? SPACE.x5 : SPACE.x6 }}>
+          {isLandscape && embedded ? (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: SPACE.x4,
+                paddingBottom: SPACE.x3,
+                borderBottomWidth: 1,
+                borderBottomColor: colors.line,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ ...TYPE.h2, color: colors.ink }}>
+                  {requestStatus === "declined" ? "Resubmit verification" : "Identity details"}
+                </Text>
+                <Text style={{ ...TYPE.caption, color: colors.inkSoft, marginTop: 2 }}>
+                  {requestStatus === "declined"
+                    ? "Correct the information below and resubmit for review."
+                    : "Complete all required fields so a reviewer can verify your account."}
+                </Text>
+              </View>
+              {onChangeRole ? (
+                <Button
+                  label="Change role"
+                  size="sm"
+                  variant="secondary"
+                  onPress={onChangeRole}
+                />
+              ) : null}
+            </View>
+          ) : null}
+
+          {requestStatus === "declined" && declineNote ? (
+            <View
+              style={{
+                flexDirection: "row",
+                gap: SPACE.x3,
+                padding: SPACE.x3,
+                borderRadius: RADIUS.md,
+                borderWidth: 1,
+                borderColor: colors.accent,
+                backgroundColor: colors.accentWash,
+                marginBottom: SPACE.x4,
+              }}
+            >
+              <AlertCircle size={16} color={colors.accentText} style={{ marginTop: 2 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ ...TYPE.micro, color: colors.accentText, marginBottom: 2 }}>Reviewer note</Text>
+                <Text style={{ ...TYPE.caption, color: colors.ink, lineHeight: 18 }}>{declineNote}</Text>
+              </View>
+            </View>
+          ) : null}
+
+          <View
+            style={
+              isLandscape
+                ? { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }
+                : undefined
+            }
+          >
+            {fieldDefs.map((def) => {
+              const isSelect = Array.isArray(def.options);
+              const isCourseField = def.key === "course_id";
+              const missingDept = isCourseField && !form.department_id;
+              const disabled =
+                !canEdit ||
+                missingDept ||
+                loadingCatalog.departments ||
+                loadingCatalog.courses ||
+                loadingCatalog.levels;
+
+              const cellStyle = isLandscape ? { width: "48.5%" as const } : undefined;
+
+              if (isSelect) {
+                return (
+                  <View key={def.key} style={[{ marginBottom: isLandscape ? SPACE.x3 : SPACE.x4 }, cellStyle]}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: SPACE.x2,
+                        marginBottom: SPACE.x1,
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: "600", color: colors.textSecondary }}>
+                        {def.label}
+                      </Text>
+                    </View>
+                    <SelectField
+                      value={(form[def.key] as string) || null}
+                      options={def.options || []}
+                      onChange={(v) => handleChange(def.key, v)}
+                      placeholder={missingDept ? "Select a department first" : def.placeholder}
+                      disabled={disabled}
+                      loading={
+                        def.key === "department_id"
+                          ? loadingCatalog.departments
+                          : isCourseField
+                            ? loadingCatalog.courses
+                            : loadingCatalog.levels
+                      }
+                      error={!!fieldError(def.key)}
+                      emptyText={
+                        missingDept
+                          ? "Select a department first"
+                          : isCourseField
+                            ? "No courses in this department"
+                            : "No options available"
+                      }
+                    />
+                    {fieldError(def.key) ? (
+                      <Text
+                        style={{
+                          ...TYPE.caption,
+                          color: colors.destructiveText,
+                          marginTop: SPACE.x1,
+                        }}
+                      >
+                        {fieldError(def.key)}
+                      </Text>
+                    ) : null}
+                  </View>
+                );
+              }
+
+              if (def.key === "birthdate") {
+                return (
+                  <View key={def.key} style={cellStyle}>
+                    <DatePickerField
+                      label={def.label}
+                      value={form.birthdate || ""}
+                      onChange={(v) => handleChange("birthdate", v)}
+                      placeholder="YYYY-MM-DD"
+                      hint={def.locked ? def.lockHint : "Pick from calendar or type YYYY-MM-DD"}
+                      error={fieldError("birthdate")}
+                      maxDate={new Date()}
+                      editable={canEdit && !def.locked}
+                    />
+                  </View>
+                );
+              }
+
+              const textIndex = textKeys.indexOf(def.key);
+              const nextKey =
+                textIndex >= 0 && textIndex < textKeys.length - 1 ? textKeys[textIndex + 1] : null;
+
+              return (
+                <View key={def.key} style={cellStyle}>
+                  <TextField
+                    ref={(node) => {
+                      textInputRefs.current[def.key] = node;
+                    }}
+                    label={def.label}
+                    value={form[def.key] ?? ""}
+                    onChangeText={(v) => handleChange(def.key, v)}
+                    onBlur={() => handleBlur(def.key)}
+                    placeholder={def.placeholder}
+                    secureTextEntry={def.key === "otp_code"}
+                    keyboardType={def.keyboardType}
+                    autoCapitalize={def.autoCapitalize}
+                    editable={canEdit && !def.locked}
+                    error={fieldError(def.key)}
+                    hint={def.locked ? def.lockHint : def.patternHint}
+                    returnKeyType={nextKey ? "next" : "done"}
+                    blurOnSubmit={false}
+                    onSubmitEditing={() => {
+                      if (nextKey) {
+                        textInputRefs.current[nextKey]?.focus();
+                      } else if (!schoolAccount && textInputRefs.current["otp_code"]) {
+                        textInputRefs.current["otp_code"]?.focus();
+                      } else if (canEdit && !submitting) {
+                        void handleSubmit();
+                      }
+                    }}
+                  />
+                </View>
+              );
+            })}
+          </View>
+
+          {!schoolAccount && (
+            <View style={{ marginBottom: SPACE.x3 }}>
+              <TextField
+                ref={(node) => {
+                  textInputRefs.current["otp_code"] = node;
+                }}
+                label="Verification code"
+                value={form.otp_code ?? ""}
+                onChangeText={(v) => handleChange("otp_code", v)}
+                onBlur={() => handleBlur("otp_code")}
+                placeholder="Enter 6-digit code"
+                keyboardType="number-pad"
+                maxLength={6}
+                editable={canEdit}
+                error={fieldError("otp_code")}
+                hint={
+                  otpSent
+                    ? "Code sent to your email. Check inbox or spam."
+                    : "Tap Send code to receive a 6-digit verification code."
+                }
+                returnKeyType="done"
+                onSubmitEditing={() => {
+                  if (otpSent && canEdit && !submitting) {
+                    void handleSubmit();
+                  }
+                }}
+                right={
+                  <Button
+                    size="sm"
+                    variant={otpSent ? "secondary" : "primary"}
+                    label={otpSent ? "Resend code" : "Send code"}
+                    onPress={handleSendOtp}
+                    loading={submitting}
+                    disabled={!canEdit || submitting}
+                  />
+                }
+              />
+            </View>
+          )}
+
+          <View
+            style={
+              isLandscape && canEdit && onSkip
+                ? { flexDirection: "row", alignItems: "center", gap: SPACE.x3, marginTop: SPACE.x2 }
+                : { marginTop: SPACE.x2 }
+            }
+          >
+            {isLandscape && canEdit && onSkip ? (
+              <View style={{ flex: 1 }}>
+                <Button
+                  label="Skip for now"
+                  variant="secondary"
+                  fullWidth
+                  size="lg"
+                  disabled={submitting}
+                  onPress={onSkip}
+                  accessibilityLabel="Skip identity verification for now"
+                />
+              </View>
+            ) : null}
+            <View style={isLandscape ? { flex: 2 } : undefined}>
+              <Button
+                label={
+                  requestStatus === "declined"
+                    ? "Resubmit for verification"
+                    : "Submit for verification"
+                }
+                size="lg"
+                fullWidth
+                loading={submitting}
+                disabled={
+                  !canEdit ||
+                  submitting ||
+                  (!schoolAccount && (!otpSent || (form.otp_code?.trim()?.length ?? 0) !== 6))
+                }
+                onPress={handleSubmit}
+              />
+            </View>
+          </View>
+
+          {!schoolAccount && !otpSent && canEdit && (
+            <Text
+              style={{
+                ...TYPE.caption,
+                color: colors.inkFaint,
+                textAlign: "center",
+                marginTop: SPACE.x2,
+              }}
+            >
+              Tap Send code to receive a 6-digit code at your email.
+            </Text>
+          )}
+
+          {!isLandscape && canEdit && onSkip ? (
+            <View style={{ marginTop: SPACE.x2 }}>
+              <Button
+                label="Skip for now"
+                variant="ghost"
+                fullWidth
+                disabled={submitting}
+                onPress={onSkip}
+                accessibilityLabel="Skip identity verification for now"
+              />
+              <Text
+                style={{
+                  ...TYPE.caption,
+                  color: colors.inkFaint,
+                  textAlign: "center",
+                  lineHeight: 18,
+                  marginTop: SPACE.x1,
+                }}
+              >
+                You can verify later. Posting stays locked until a department admin confirms
+                your identity.
+              </Text>
+            </View>
+          ) : null}
+        </Card>
+      </Reveal>
+    </View>
+  );
+
+  const modalEl = (
+    <Modal visible={!!notice} onClose={() => setNotice(null)} maxWidth={440} accessibilityLabel={notice?.title ?? "Notice"}>
+      <View style={{ padding: SPACE.x6 }}>
+        <Text style={{ ...TYPE.h2, color: colors.ink }}>{notice?.title}</Text>
+        <Text style={{ ...TYPE.body, color: colors.inkSoft, marginTop: SPACE.x2 }}>{notice?.message}</Text>
+        <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: SPACE.x5 }}>
+          <Button label="Got it" onPress={() => setNotice(null)} />
+        </View>
+      </View>
+    </Modal>
+  );
+
+  if (embedded || isLandscape) {
+    return (
+      <View style={{ width: "100%" }}>
+        {formContent}
+        {modalEl}
+      </View>
+    );
+  }
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.surfacePage }} edges={["top"]}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
         <ScrollView
-          contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingVertical: SPACE.x8 }}
+          contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingVertical: SPACE.x6 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View
-            style={{
-              width: "100%",
-              maxWidth: 540,
-              alignSelf: "center",
-              paddingHorizontal: SPACE.x4,
-            }}
-          >
-            <Reveal>
-              <View style={{ alignItems: "center", marginBottom: SPACE.x6 }}>
-                <View
-                  style={{
-                    width: 56,
-                    height: 56,
-                    borderRadius: RADIUS.lg,
-                    backgroundColor: colors.brandWash,
-                    borderWidth: 1,
-                    borderColor: colors.line,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    marginBottom: SPACE.x4,
-                  }}
-                >
-                  <Shield size={24} color={colors.brand} strokeWidth={2} />
-                </View>
-                <Text style={{ ...TYPE.h1, color: colors.ink, textAlign: "center" }}>
-                  {requestStatus === "declined" ? "Resubmit verification" : "Verify your identity"}
-                </Text>
-                <Text
-                  style={{
-                    ...TYPE.body,
-                    color: colors.inkSoft,
-                    textAlign: "center",
-                    marginTop: SPACE.x2,
-                    maxWidth: 400,
-                  }}
-                >
-                  {requestStatus === "declined"
-                    ? "Correct the information below and resubmit for review."
-                    : "Enter your details so a reviewer can verify your identity."}
-                </Text>
-              </View>
-
-              <Card style={{ padding: SPACE.x6 }}>
-                {requestStatus === "declined" && declineNote ? (
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      gap: SPACE.x3,
-                      padding: SPACE.x3,
-                      borderRadius: RADIUS.md,
-                      borderWidth: 1,
-                      borderColor: colors.accent,
-                      backgroundColor: colors.accentWash,
-                      marginBottom: SPACE.x5,
-                    }}
-                  >
-                    <AlertCircle size={16} color={colors.accentText} style={{ marginTop: 2 }} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ ...TYPE.micro, color: colors.accentText, marginBottom: 2 }}>Reviewer note</Text>
-                      <Text style={{ ...TYPE.caption, color: colors.ink, lineHeight: 18 }}>{declineNote}</Text>
-                    </View>
-                  </View>
-                ) : null}
-
-                {fieldDefs.map((def) => {
-                  const isSelect = !!def.options && def.options.length > 0;
-                  const disabled = !canEdit || loadingCatalog.departments || loadingCatalog.courses || loadingCatalog.levels;
-
-                  if (isSelect) {
-                    return (
-                      <View key={def.key} style={{ marginBottom: SPACE.x4 }}>
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: SPACE.x2,
-                            marginBottom: SPACE.x2,
-                          }}
-                        >
-                          <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: "600", color: colors.textSecondary }}>
-                            {def.label}
-                          </Text>
-                        </View>
-                        <SelectField
-                          value={form[def.key] as string || null}
-                          options={def.options || []}
-                          onChange={(v) => handleChange(def.key, v)}
-                          placeholder={def.placeholder}
-                          disabled={disabled}
-                          loading={loadingCatalog.departments || loadingCatalog.courses || loadingCatalog.levels}
-                          error={!!fieldError(def.key)}
-                          emptyText={def.options?.length ? undefined : "No options available"}
-                        />
-                        {fieldError(def.key) ? (
-                          <Text
-                            style={{
-                              ...TYPE.caption,
-                              color: colors.destructiveText,
-                              marginTop: SPACE.x2,
-                            }}
-                          >
-                            {fieldError(def.key)}
-                          </Text>
-                        ) : null}
-                      </View>
-                    );
-                  }
-
-                  if (def.key === "birthdate") {
-                    return (
-                      <DatePickerField
-                        key={def.key}
-                        label={def.label}
-                        value={form.birthdate || ""}
-                        onChange={(v) => handleChange("birthdate", v)}
-                        placeholder="YYYY-MM-DD"
-                        hint={def.locked ? def.lockHint : "Pick from calendar or type numbers (auto-formatted)"}
-                        error={fieldError("birthdate")}
-                        maxDate={new Date()}
-                        editable={canEdit && !def.locked}
-                      />
-                    );
-                  }
-
-                  const textIndex = textKeys.indexOf(def.key);
-                  const nextKey =
-                    textIndex >= 0 && textIndex < textKeys.length - 1 ? textKeys[textIndex + 1] : null;
-
-                  return (
-                    <TextField
-                      key={def.key}
-                      ref={(node) => {
-                        textInputRefs.current[def.key] = node;
-                      }}
-                      label={def.label}
-                      value={form[def.key] ?? ""}
-                      onChangeText={(v) => handleChange(def.key, v)}
-                      onBlur={() => handleBlur(def.key)}
-                      placeholder={def.placeholder}
-                      secureTextEntry={def.key === "otp_code"}
-                      keyboardType={def.keyboardType}
-                      autoCapitalize={def.autoCapitalize}
-                      editable={canEdit && !def.locked}
-                      error={fieldError(def.key)}
-                      hint={def.locked ? def.lockHint : def.patternHint}
-                      returnKeyType={nextKey ? "next" : "done"}
-                      blurOnSubmit={false}
-                      onSubmitEditing={() => {
-                        if (nextKey) {
-                          textInputRefs.current[nextKey]?.focus();
-                        } else if (!schoolAccount && textInputRefs.current["otp_code"]) {
-                          textInputRefs.current["otp_code"]?.focus();
-                        } else if (canEdit && !submitting) {
-                          void handleSubmit();
-                        }
-                      }}
-                    />
-                  );
-                })}
-
-                {!schoolAccount && (
-                  <View style={{ marginBottom: SPACE.x4 }}>
-                    <TextField
-                      ref={(node) => {
-                        textInputRefs.current["otp_code"] = node;
-                      }}
-                      label="Verification code"
-                      value={form.otp_code ?? ""}
-                      onChangeText={(v) => handleChange("otp_code", v)}
-                      onBlur={() => handleBlur("otp_code")}
-                      placeholder="Enter 6-digit code"
-                      keyboardType="number-pad"
-                      maxLength={6}
-                      editable={canEdit}
-                      error={fieldError("otp_code")}
-                      hint={
-                        otpSent
-                          ? "Code sent to your email. Check inbox or spam."
-                          : "Tap Send code to receive a 6-digit verification code."
-                      }
-                      returnKeyType="done"
-                      onSubmitEditing={() => {
-                        if (otpSent && canEdit && !submitting) {
-                          void handleSubmit();
-                        }
-                      }}
-                      right={
-                        <Button
-                          size="sm"
-                          variant={otpSent ? "secondary" : "primary"}
-                          label={otpSent ? "Resend code" : "Send code"}
-                          onPress={handleSendOtp}
-                          loading={submitting}
-                          disabled={!canEdit || submitting}
-                        />
-                      }
-                    />
-                  </View>
-                )}
-
-                <View style={{ marginTop: SPACE.x2 }}>
-                  <Button
-                    label={
-                      requestStatus === "declined"
-                        ? "Resubmit for verification"
-                        : "Submit for verification"
-                    }
-                    size="lg"
-                    fullWidth
-                    loading={submitting}
-                    disabled={
-                      !canEdit ||
-                      submitting ||
-                      (!schoolAccount && (!otpSent || (form.otp_code?.trim()?.length ?? 0) !== 6))
-                    }
-                    onPress={handleSubmit}
-                  />
-                </View>
-
-                {!schoolAccount && !otpSent && canEdit && (
-                  <Text
-                    style={{
-                      ...TYPE.caption,
-                      color: colors.inkFaint,
-                      textAlign: "center",
-                      marginTop: SPACE.x3,
-                    }}
-                  >
-                    Tap Send code to receive a 6-digit code at your email.
-                  </Text>
-                )}
-
-                {canEdit && onSkip ? (
-                  <View style={{ marginTop: SPACE.x2 }}>
-                    <Button
-                      label="Skip for now"
-                      variant="ghost"
-                      fullWidth
-                      disabled={submitting}
-                      onPress={onSkip}
-                      accessibilityLabel="Skip identity verification for now"
-                    />
-                    <Text
-                      style={{
-                        ...TYPE.caption,
-                        color: colors.inkFaint,
-                        textAlign: "center",
-                        lineHeight: 18,
-                        marginTop: SPACE.x1,
-                      }}
-                    >
-                      You can verify later. Posting stays locked until a department admin confirms
-                      your identity.
-                    </Text>
-                  </View>
-                ) : null}
-              </Card>
-            </Reveal>
-          </View>
+          {formContent}
         </ScrollView>
       </KeyboardAvoidingView>
-
-      <Modal visible={!!notice} onClose={() => setNotice(null)} maxWidth={440} accessibilityLabel={notice?.title ?? "Notice"}>
-        <View style={{ padding: SPACE.x6 }}>
-          <Text style={{ ...TYPE.h2, color: colors.ink }}>{notice?.title}</Text>
-          <Text style={{ ...TYPE.body, color: colors.inkSoft, marginTop: SPACE.x2 }}>{notice?.message}</Text>
-          <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: SPACE.x5 }}>
-            <Button label="Got it" onPress={() => setNotice(null)} />
-          </View>
-        </View>
-      </Modal>
+      {modalEl}
     </SafeAreaView>
   );
 }

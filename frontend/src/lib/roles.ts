@@ -76,6 +76,8 @@ export function grantableRoles(caller?: string | null): CanonicalRole[] {
   const rank = rankOf(caller);
   if (rank < RANK.admin) return [];
   return (Object.keys(RANK) as CanonicalRole[]).filter((role) => {
+    // 'user' is only the internal pre-onboarding placeholder, never a grantable role.
+    if (role === "user") return false;
     if (role === "admin" || role === "superadmin") return rank === RANK.superadmin;
     return RANK[role] < rank;
   });

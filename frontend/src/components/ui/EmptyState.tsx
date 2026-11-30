@@ -108,7 +108,7 @@ export default function EmptyState({
           label={actionLabel}
           iconRight={ArrowRight}
           onPress={onAction}
-          style={{ marginTop: SPACE.x5 }}
+          style={{ marginTop: SPACE.x5, alignSelf: "center" }}
         />
       ) : null}
     </View>

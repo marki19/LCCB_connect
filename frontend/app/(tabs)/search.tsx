@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ScrollView,
   FlatList,
-  Linking,
   ActivityIndicator,
   Alert,
   Platform,
@@ -18,15 +17,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Search as SearchIcon,
   BookOpen,
-  UploadCloud,
   Users,
   MessageSquare,
   Sparkles,
   X,
   ChevronRight,
-  ExternalLink,
-  GraduationCap,
-  FileText,
 } from "lucide-react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTheme } from "../../src/contexts/ThemeContext";
@@ -34,11 +29,12 @@ import { ListRowSkeleton } from "../../src/components/ui/SkeletonLoaders";
 import { useAuth } from "../../src/contexts/AuthContext";
 import { usePresence } from "../../src/contexts/PresenceContext";
 import { useFloatingChat } from "../../src/contexts/FloatingChatContext";
-import { apiFetch, getThesisFileUrl, searchEverything, adaptPost } from "../../src/lib/api";
+import { apiFetch, searchEverything, adaptPost } from "../../src/lib/api";
 import { openConversation } from "../../src/lib/messages";
 import Avatar from "../../src/components/Avatar";
 import { resolveFileUrl } from "../../src/lib/files";
 import PostCard from "../../src/components/PostCard";
+import ThesisRepositoryCard from "../../src/components/ThesisRepositoryCard";
 import { RADIUS, SPACE, elevation } from "../../src/lib/tokens";
 
 type SearchTab = "all" | "people" | "posts" | "theses";
@@ -257,69 +253,7 @@ export default function SearchScreen() {
   };
 
   const renderThesisCard = (item: any) => (
-    <View
-      key={item.id}
-      style={[
-        styles.thesisCard,
-        { backgroundColor: colors.surface, borderColor: colors.border },
-      ]}
-    >
-      <View style={styles.thesisHeader}>
-        <View style={{ flex: 1, paddingRight: 10 }}>
-          <Text style={[styles.thesisTitle, { color: colors.textPrimary }]}>{item.title}</Text>
-          <Text style={[styles.thesisAuthor, { color: colors.textTertiary }]}>
-            {item.uploader?.full_name || item.author?.full_name || "Academic Author"} •{" "}
-            {item.uploader?.department_name || item.department || "Academic Department"}
-          </Text>
-        </View>
-        <View
-          style={[
-            styles.categoryBadge,
-            {
-              backgroundColor:
-                item.category === "Graduate Dissertation"
-                  ? colors.badgeImageBg
-                  : colors.badgeWebsiteBg,
-            },
-          ]}
-        >
-          <Text
-            style={[
-              styles.categoryBadgeText,
-              {
-                color:
-                  item.category === "Graduate Dissertation"
-                    ? colors.badgeImageText
-                    : colors.badgeWebsiteText,
-              },
-            ]}
-          >
-            {item.category === "Graduate Dissertation" ? "GRADUATE" : "UNDERGRAD"}
-          </Text>
-        </View>
-      </View>
-
-      <Text style={[styles.thesisAbstract, { color: colors.textSecondary }]} numberOfLines={3}>
-        {item.abstract}
-      </Text>
-
-      <TouchableOpacity
-        onPress={async () => {
-          if (!item.pdf_url) return;
-          try {
-            const url = await getThesisFileUrl(item.id);
-            await Linking.openURL(url);
-          } catch (err: any) {
-            Alert.alert("Could not open manuscript", err.message || "The file is not available.");
-          }
-        }}
-        style={[styles.readBtn, { backgroundColor: colors.actionSurface }]}
-        accessibilityRole="button"
-      >
-        <BookOpen size={16} color={colors.action} style={{ marginRight: 6 }} />
-        <Text style={[styles.readBtnText, { color: colors.action }]}>Read Manuscript</Text>
-      </TouchableOpacity>
-    </View>
+    <ThesisRepositoryCard key={item.id} item={item} />
   );
 
   const renderAllTabContent = () => {
@@ -473,14 +407,6 @@ export default function SearchScreen() {
       <View style={[styles.headerContainer, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View style={styles.headerTopRow}>
           <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Search</Text>
-          <TouchableOpacity
-            onPress={() => router.push("/upload-thesis")}
-            style={[styles.depositBtn, { backgroundColor: colors.action }]}
-            accessibilityRole="button"
-          >
-            <UploadCloud size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-            <Text style={styles.depositBtnText}>Deposit Thesis</Text>
-          </TouchableOpacity>
         </View>
 
         {/* Search Input Box */}
@@ -656,18 +582,6 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 22,
     fontWeight: "800",
-  },
-  depositBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: SPACE.x3,
-    paddingVertical: SPACE.x2,
-    borderRadius: RADIUS.pill,
-  },
-  depositBtnText: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "700",
   },
   searchBox: {
     flexDirection: "row",

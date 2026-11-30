@@ -72,7 +72,7 @@ describe("POST /auth/guest declaration", () => {
   it("rejects when role already set (role_already_set)", async () => {
     const req = makeReq({
       email: "researcher@gmail.com",
-      profile: { email: "researcher@gmail.com", role: "guest" },
+      profile: { email: "researcher@gmail.com", role: "guest", verification_status: "approved" },
       body: {
         purpose: "Research thesis",
         affiliation_type: "researcher",

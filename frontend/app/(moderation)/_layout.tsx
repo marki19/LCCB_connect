@@ -21,6 +21,8 @@ import {
 } from "lucide-react-native";
 import { useAuth } from "../../src/contexts/AuthContext";
 import { useTheme } from "../../src/contexts/ThemeContext";
+import { AppImage } from "../../src/components/AppImage";
+import { resolveFileUrl } from "../../src/lib/files";
 import { ThemeTokens } from "../../src/lib/tokens";
 import {
   isDepartmentAdminRole,
@@ -301,6 +303,22 @@ export default function ModerationLayout() {
               label="Moderation queue"
               onPress={() => router.push("/(moderation)" as any)}
             />
+            {departmentAdmin ? (
+              <>
+                <NavItem
+                  active={false}
+                  colors={colors}
+                  label="Announcements"
+                  onPress={() => router.push("/(admin)/announcements" as any)}
+                />
+                <NavItem
+                  active={false}
+                  colors={colors}
+                  label="Verification"
+                  onPress={() => router.push("/(admin)/verification" as any)}
+                />
+              </>
+            ) : null}
 
             {departmentAdmin ? (
               <View
@@ -360,11 +378,19 @@ export default function ModerationLayout() {
                   marginRight: 10,
                   borderWidth: 1,
                   borderColor: colors.sidebarBorder,
+                  overflow: "hidden",
                 }}
               >
-                <Text style={{ fontWeight: "700", fontSize: 13, color: colors.sidebarActiveText }}>
-                  {(profile.full_name?.[0] || profile.username?.[0] || "M").toUpperCase()}
-                </Text>
+                {profile.avatar_url ? (
+                  <AppImage
+                    source={{ uri: resolveFileUrl(profile.avatar_url) || profile.avatar_url }}
+                    style={{ width: 36, height: 36, borderRadius: 18 }}
+                  />
+                ) : (
+                  <Text style={{ fontWeight: "700", fontSize: 13, color: colors.sidebarActiveText }}>
+                    {(profile.full_name?.[0] || profile.username?.[0] || "M").toUpperCase()}
+                  </Text>
+                )}
               </View>
               <View style={{ flex: 1 }}>
                 <Text

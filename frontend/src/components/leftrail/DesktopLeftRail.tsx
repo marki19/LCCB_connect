@@ -16,6 +16,7 @@ import {
   Building2,
 } from "lucide-react-native";
 import { useAuth } from "../../contexts/AuthContext";
+import { useNotifications } from "../../contexts/NotificationsContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import { listFriendRequests } from "../../lib/messages";
 import Avatar from "../Avatar";
@@ -24,6 +25,7 @@ export default function DesktopLeftRail() {
   const router = useRouter();
   const segments = useSegments();
   const { profile, isGuest } = useAuth();
+  const { unreadCount: unreadNotifications } = useNotifications();
   const { colors } = useTheme();
 
   const [friendRequestCount, setFriendRequestCount] = useState(0);
@@ -53,7 +55,7 @@ export default function DesktopLeftRail() {
 
   const isProfileActive = activeSegment === "profile" || (seg[0] === "profile" && seg[1] === profile?.id);
   const isFriendsActive = activeSegment === "friends";
-  const isSearchActive = activeSegment === "search";
+  const isRepositoryActive = activeSegment === "repositories";
   const isCapstonesActive = activeSegment === "capstones";
   const isNotificationsActive = activeSegment === "notifications";
 
@@ -146,8 +148,8 @@ export default function DesktopLeftRail() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Repository"
-            onPress={() => router.push("/(tabs)/search")}
-            style={itemRowStyle(isSearchActive)}
+            onPress={() => router.push("/(tabs)/repositories")}
+            style={itemRowStyle(isRepositoryActive)}
           >
             <View style={[styles.iconCircle, { backgroundColor: colors.success }]}>
               <BookOpen size={20} color={colors.textOnPrimary} />
@@ -190,6 +192,13 @@ export default function DesktopLeftRail() {
               <Text style={[styles.itemLabel, { color: colors.textPrimary }]}>
                 Notifications
               </Text>
+              {unreadNotifications > 0 && (
+                <View style={[styles.badge, { backgroundColor: colors.action }]}>
+                  <Text style={styles.badgeText}>
+                    {unreadNotifications > 99 ? "99+" : unreadNotifications} new
+                  </Text>
+                </View>
+              )}
             </Pressable>
           )}
         </View>

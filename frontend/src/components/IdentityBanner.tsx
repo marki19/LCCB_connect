@@ -23,6 +23,15 @@ export default function IdentityBanner() {
     return null;
   }
 
+  // Stop showing once the user is verified/approved or profile is completed
+  if (
+    profile?.verification_status === "verified" ||
+    profile?.verification_status === "approved" ||
+    profile?.profile_completed === true
+  ) {
+    return null;
+  }
+
   const role = profile?.role;
   const needsIdentity = role === "user" || role === "student";
   const incomplete = role === "user" || profile?.identity_complete === false;
