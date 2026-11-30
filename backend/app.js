@@ -266,8 +266,7 @@ app.use(
 
 // Superadmin console API. Keep this mount before the catalog router so its
 // specific paths win; unmatched paths fall through.
-// Console is gated to active admin and superadmin accounts.
-// MFA is enforced at login gateway, so logged-in admins can browse uninterrupted.
+// Console is gated to active admin and superadmin accounts with AAL2 MFA elevation.
 const adminMiddleware = [
   auth.requireAuth,
   auth.loadProfile,

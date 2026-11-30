@@ -9,6 +9,7 @@
     "db:init": "node scripts/run-sql.js init-schema.sql",
     "db:migrate": "node scripts/migrate.js",
     "db:seed": "node scripts/seed-data.js",
+    "db:seed:test": "node scripts/seed-test-users.js",
     "storage:check": "node scripts/check-storage.js"
   },
   "dependencies": {

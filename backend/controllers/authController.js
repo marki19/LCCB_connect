@@ -407,6 +407,12 @@ async function mfaElevate(req, res, next) {
       return res.status(400).json({ error: "A valid 6-digit code is required." });
     }
 
+    const nowSec = Math.floor(Date.now() / 1000);
+    const sessionExp = typeof req.user?.session_exp === "number" ? req.user.session_exp : null;
+    if (sessionExp && sessionExp <= nowSec) {
+      return res.status(401).json({ error: "Session expired, please log in again" });
+    }
+
     const result = await verifyUserTotpCode(userId, code, req);
     if (!result.ok) {
       return res.status(result.status).json({ error: result.error });
@@ -417,8 +423,17 @@ async function mfaElevate(req, res, next) {
       return res.status(401).json({ error: "User not found" });
     }
 
+    // Revoke the pre-elevation refresh token if provided so it isn't orphaned
+    if (typeof req.body?.refresh_token === "string" && req.body.refresh_token) {
+      const decodedOld = nativeAuth.verifyRefreshToken(req.body.refresh_token);
+      if (decodedOld?.jti && decodedOld.sub === userId) {
+        await nativeAuth.revokeRefreshToken(decodedOld.jti).catch(() => {});
+      }
+    }
+
     await mfaService.recordMfaChallenge({ userId, req, success: true });
-    const elevatedSession = await nativeAuth.signTokens(profile, { aal: "aal2" });
+    const elevatedSession = await nativeAuth.signTokens(profile, { aal: "aal2", sessionExp });
+    await accountService.enforceSessionCap(userId, { role: profile?.role }).catch(() => undefined);
     return sendTokens(res, elevatedSession);
   } catch (err) {
     next(err);

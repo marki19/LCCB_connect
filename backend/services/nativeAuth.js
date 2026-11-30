@@ -124,6 +124,13 @@ async function verifyPassword(plaintext, hash) {
 async function signTokens(user, { aal = "aal1", sessionExp = null } = {}) {
   const nowSec = Math.floor(Date.now() / 1000);
   const expiresAt = nowSec + ACCESS_TTL_SEC;
+  const privileged = isPrivilegedRole(user?.role);
+  const ttlSec = privileged ? ADMIN_REFRESH_TTL_SEC : REFRESH_TTL_SEC;
+  const maxSessionExp = privileged
+    ? typeof sessionExp === "number" && sessionExp > 0
+      ? Math.min(sessionExp, nowSec + ADMIN_REFRESH_TTL_SEC)
+      : nowSec + ADMIN_REFRESH_TTL_SEC
+    : null;
 
   const accessPayload = {
     sub: user.id,
@@ -141,6 +148,7 @@ async function signTokens(user, { aal = "aal1", sessionExp = null } = {}) {
       role: user.role || "user",
     },
     aal,
+    ...(maxSessionExp ? { session_exp: maxSessionExp } : {}),
     iat: nowSec,
     exp: expiresAt,
   };
@@ -148,13 +156,6 @@ async function signTokens(user, { aal = "aal1", sessionExp = null } = {}) {
   const accessToken = jwt.sign(accessPayload, JWT_SECRET);
 
   const jti = crypto.randomUUID();
-  const privileged = isPrivilegedRole(user?.role);
-  const ttlSec = privileged ? ADMIN_REFRESH_TTL_SEC : REFRESH_TTL_SEC;
-  const maxSessionExp = privileged
-    ? typeof sessionExp === "number" && sessionExp > 0
-      ? Math.min(sessionExp, nowSec + ADMIN_REFRESH_TTL_SEC)
-      : nowSec + ADMIN_REFRESH_TTL_SEC
-    : null;
   const refreshExpiresSec = maxSessionExp ?? nowSec + ttlSec;
   const refreshExpiresAt = new Date(refreshExpiresSec * 1000);
 
