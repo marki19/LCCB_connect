@@ -14,7 +14,7 @@ import {
   Platform,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { Search, Pencil } from "lucide-react-native";
+import { Search, Pencil, MessageCircle } from "lucide-react-native";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { usePresence } from "../../contexts/PresenceContext";
@@ -114,7 +114,7 @@ export default function ChatsPopover({
       setConversations((prev) =>
         prev.map((item) => (item.id === c.id ? { ...item, unread: 0 } : item))
       );
-      emitUnreadRefresh(Math.max(0, unreadCount - c.unread));
+      emitUnreadRefresh(Math.max(0, unreadCount - 1));
     }
     markRead(c.id).catch(() => {});
     if (Platform.OS === "web") {
@@ -294,7 +294,7 @@ export default function ChatsPopover({
                       {peerName}
                       {c.peer?.note ? (
                         <Text style={{ fontSize: 11, color: colors.brand, fontWeight: "500" }}>
-                          {" "}· <span>💭</span> {c.peer.note}
+                          {" "}· <MessageCircle size={11} color={colors.brand} style={{ verticalAlign: "middle" } as any} /> {c.peer.note}
                         </Text>
                       ) : null}
                     </Text>

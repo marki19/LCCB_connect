@@ -890,6 +890,11 @@ async function mfaEnrollVerify(req, res, next) {
       return res.status(400).json({ error: "factor_id and code are required" });
     }
 
+    const sessionExp = typeof req.user?.session_exp === "number" ? req.user.session_exp : null;
+    if (sessionExp && sessionExp <= Math.floor(Date.now() / 1000)) {
+      return res.status(401).json({ error: "Session expired, please log in again" });
+    }
+
     const factor = await mfaService.verifyTotpFactor(userId, factor_id, code);
 
     // Elevate current session to AAL2
@@ -899,11 +904,6 @@ async function mfaEnrollVerify(req, res, next) {
       aal: "aal2",
       mfaChallenged: true,
     });
-
-    const sessionExp = typeof req.user?.session_exp === "number" ? req.user.session_exp : null;
-    if (sessionExp && sessionExp <= Math.floor(Date.now() / 1000)) {
-      return res.status(401).json({ error: "Session expired, please log in again" });
-    }
 
     const elevatedSession = await nativeAuth.signTokens(
       req.profile || { id: userId, role: "admin" },

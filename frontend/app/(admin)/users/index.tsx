@@ -19,6 +19,8 @@ import {
 } from "lucide-react-native";
 import { listAdminUsers, type AdminUser } from "../../../src/lib/adminApi";
 import { fetchDepartments } from "../../../src/lib/catalog";
+import { resolveFileUrl } from "../../../src/lib/files";
+import { AppImage } from "../../../src/components/AppImage";
 import type { Department } from "../../../src/types";
 import { useTheme } from "../../../src/contexts/ThemeContext";
 import { ThemeTokens } from "../../../src/lib/tokens";
@@ -31,7 +33,7 @@ import { useCursorPagination } from "../../../src/lib/useCursorPagination";
 
 const ROLE_OPTIONS = [
   { value: "", label: "All roles" },
-  { value: "user", label: "User" },
+  { value: "guest", label: "Guest" },
   { value: "student", label: "Student" },
   { value: "faculty", label: "Faculty" },
   { value: "departmentAdmin", label: "Dept. admin" },
@@ -376,19 +378,10 @@ export default function AdminUsersScreen() {
                     }}
                   >
                     {user.avatar_url ? (
-                      <View style={{ height: 38, width: 38, overflow: "hidden", borderRadius: 19 }}>
-                        <Text
-                          style={{
-                            textAlign: "center",
-                            lineHeight: 38,
-                            fontSize: 14,
-                            fontWeight: "700",
-                            color: tableColors.textSecondary,
-                          }}
-                        >
-                          {(user.full_name || user.username || "?")[0]}
-                        </Text>
-                      </View>
+                      <AppImage
+                        source={{ uri: resolveFileUrl(user.avatar_url) || user.avatar_url }}
+                        style={{ height: 38, width: 38, borderRadius: 19 }}
+                      />
                     ) : (
                       <UserRound size={18} color={tableColors.textTertiary} />
                     )}

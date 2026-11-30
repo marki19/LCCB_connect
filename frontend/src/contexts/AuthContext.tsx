@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from './ThemeContext';
 import {
   getSession,
@@ -116,7 +116,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const clearAuthNotice = useCallback(() => setAuthNotice(null), []);
   const inFlightProfileRef = useRef<{ userId: string; promise: Promise<void> } | null>(null);
 
-  const signInAsGuest = async () => {
+  const signInAsGuest = useCallback(async () => {
     // Pure local guest mode: No Supabase user or account needed.
     setIsGuest(true);
     setProfile({
@@ -130,9 +130,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       role: "guest",
       skills: null,
     });
-  };
+  }, []);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     // Drop this device's push token first (while the session still authorizes the
     // request) so a shared device stops getting the previous account's pushes.
     await unregisterForPush();
@@ -144,9 +144,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await logout();
     // A new session must not inherit the previous account's appearance.
     await resetTheme();
-  };
+  }, [resetTheme]);
 
-  const fetchProfile = (userId: string): Promise<void> => {
+  const fetchProfile = useCallback((userId: string): Promise<void> => {
     if (inFlightProfileRef.current?.userId === userId) {
       return inFlightProfileRef.current.promise;
     }
@@ -227,13 +227,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     inFlightProfileRef.current = { userId, promise };
     return promise;
-  };
+  }, [resetTheme]);
 
-  const refreshProfile = async () => {
+  const refreshProfile = useCallback(async () => {
     if (user?.id) {
       await fetchProfile(user.id);
     }
-  };
+  }, [user?.id, fetchProfile]);
 
   useEffect(() => {
     getSession().then((initialSession) => {
@@ -263,11 +263,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const value = useMemo<AuthContextType>(
+    () => ({
+      session,
+      user,
+      profile,
+      profileStatus,
+      initialized,
+      isGuest,
+      signInAsGuest,
+      signOut,
+      refreshProfile,
+      authNotice,
+      clearAuthNotice,
+    }),
+    [
+      session,
+      user,
+      profile,
+      profileStatus,
+      initialized,
+      isGuest,
+      signInAsGuest,
+      signOut,
+      refreshProfile,
+      authNotice,
+      clearAuthNotice,
+    ]
+  );
+
   return (
-      <AuthContext.Provider value={{ session, user, profile, profileStatus, initialized, isGuest, signInAsGuest, signOut, refreshProfile, authNotice, clearAuthNotice }}>
-        {children}
-      </AuthContext.Provider>
-    );
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export const useAuth = () => useContext(AuthContext);

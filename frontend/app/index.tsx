@@ -1,29 +1,40 @@
 import { useEffect } from "react";
-import { View, Text, Image, useWindowDimensions, ActivityIndicator } from "react-native";
+import { View, Text, Image, Platform, useWindowDimensions, ActivityIndicator } from "react-native";
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAuth } from "../src/contexts/AuthContext";
 import { DARK_TOKENS, RADIUS, SPACE, TYPE } from "../src/lib/tokens";
+import { isStandalonePwa } from "../src/lib/pwa";
+import LandingPage from "../src/components/landing/LandingPage";
 import Reveal from "../src/components/ui/Reveal";
 
 /**
- * Brand splash. Deliberately fixed to the dark institutional palette so the
- * first paint is identical regardless of the user's saved theme, and so the
- * seal has the contrast it was designed for.
+ * Brand splash on native; on web, renders the public LandingPage for
+ * unauthenticated browser visitors and routes standalone PWAs / signed-in
+ * sessions directly to the app.
  */
 export default function SplashScreen() {
-  const { session, initialized } = useAuth();
+  const { session, isGuest, initialized } = useAuth();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isWeb = width > 768;
+  const standalone = isStandalonePwa();
 
   useEffect(() => {
-    // Wait for the auth provider to initialize
     if (!initialized) return;
 
-    // Minimum delay of 1800ms so the user sees the crisp institutional branding
+    if (Platform.OS === "web") {
+      if (session || isGuest) {
+        router.replace("/(tabs)");
+      } else if (standalone) {
+        router.replace("/(auth)/login");
+      }
+      return;
+    }
+
+    // Native: minimum delay of 1800ms so the user sees the institutional branding
     const timer = setTimeout(() => {
-      if (session) {
+      if (session || isGuest) {
         router.replace("/(tabs)");
       } else {
         router.replace("/(auth)/login");
@@ -31,7 +42,11 @@ export default function SplashScreen() {
     }, 1800);
 
     return () => clearTimeout(timer);
-  }, [initialized, session, router]);
+  }, [initialized, session, isGuest, standalone, router]);
+
+  if (Platform.OS === "web" && initialized && !session && !isGuest && !standalone) {
+    return <LandingPage />;
+  }
 
   const t = DARK_TOKENS;
   const sealSize = isWeb ? 156 : 124;

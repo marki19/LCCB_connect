@@ -83,7 +83,9 @@ const writeLimiter = rateLimit({
   legacyHeaders: false,
   message: RATE_LIMIT_MESSAGE,
 });
-const isWrite = (req) => ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
+const isWrite = (req) =>
+  ["POST", "PUT", "PATCH", "DELETE"].includes(req.method) &&
+  req.path !== "/users/me/heartbeat";
 
 // --- global middleware ------------------------------------------------------
 app.disable("x-powered-by");

@@ -16,13 +16,14 @@ beforeEach(() => {
   query.setImpl(async () => ({ rows: [] }));
 });
 
-describe("unread message total", () => {
-  it("counts only messages addressed to the caller that are unread", async () => {
+describe("unread conversation total", () => {
+  it("counts distinct conversations with unread messages addressed to the caller", async () => {
     query.setImpl(async () => ({ rows: [{ unread: 7 }] }));
 
     const result = await messageModel.getUnreadCount(USER);
 
     const [sql, params] = query.calls.at(-1);
+    assert.match(sql, /COUNT\(DISTINCT conversation_id\)/i);
     assert.match(sql, /FROM public\.messages/i);
     assert.match(sql, /recipient_id = \$1/i);
     assert.match(sql, /read_at IS NULL/i);

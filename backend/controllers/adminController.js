@@ -16,6 +16,7 @@ const CONTENT_STATUSES = ["approved", "flagged", "hidden", "all"];
 
 /** Maps every accepted spelling back to the canonical stored value. */
 const CANONICAL_ROLE = {
+  guest: "guest",
   student: "student",
   faculty: "faculty",
   departmentadmin: "departmentAdmin",

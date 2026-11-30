@@ -18,7 +18,10 @@ const declare = async (req, res, next) => {
       });
     }
 
-    if (req.profile?.role !== "user") {
+    const canDeclare =
+      req.profile?.role === "user" ||
+      (req.profile?.role === "guest" && req.profile?.verification_status === "unverified");
+    if (!canDeclare) {
       return res.status(400).json({
         error: "Account type already set",
         code: "role_already_set",

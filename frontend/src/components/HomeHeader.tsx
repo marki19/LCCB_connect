@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   StatusBar,
 } from "react-native";
-import { Search, MessageSquare, UserPlus, Megaphone } from "lucide-react-native";
+import { Search, UserPlus, Megaphone } from "lucide-react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../contexts/ThemeContext";
@@ -167,15 +167,15 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
         </Text>
       </Pressable>
 
-      {/* Right: search, find friends, admin/announcements, messages */}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: compact ? 6 : SPACE.x2 }}>
+      {/* Right: search, find friends, admin/announcements */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: compact ? 8 : 10 }}>
         <IconButton
           onPress={() => router.push("/(tabs)/search")}
-          label="Search the repository"
+          label="Search"
           icon={Search}
           iconColor={colors.inkSoft}
           backgroundColor={colors.panelInset}
-          size={compact ? 35 : 38}
+          size={compact ? 38 : 42}
         />
         <IconButton
           onPress={() => router.push("/find-friends")}
@@ -183,7 +183,7 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
           icon={UserPlus}
           iconColor={colors.inkSoft}
           backgroundColor={colors.panelInset}
-          size={compact ? 35 : 38}
+          size={compact ? 38 : 42}
         />
         {canOpenAdminPanel ? (
           <IconButton
@@ -193,19 +193,9 @@ export default function HomeHeader({ onMenuPress, unreadCount = 0 }: Props) {
             iconColor={colors.brand}
             backgroundColor={colors.brandWash}
             borderColor={colors.brand + "44"}
-            size={compact ? 35 : 38}
+            size={compact ? 38 : 42}
           />
         ) : null}
-        <IconButton
-          onPress={() => router.push("/(tabs)/messages")}
-          label={unreadCount > 0 ? `Messages, ${unreadCount} unread` : "Open messages"}
-          icon={MessageSquare}
-          iconColor={colors.brand}
-          backgroundColor={colors.brandWash}
-          borderColor={colors.brand + "44"}
-          badgeCount={unreadCount}
-          size={compact ? 35 : 38}
-        />
       </View>
     </View>
   );
