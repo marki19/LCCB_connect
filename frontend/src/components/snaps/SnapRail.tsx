@@ -3,7 +3,7 @@ import {
   View,
   Text,
   ScrollView,
-  Pressable,
+  TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
 } from "react-native";
@@ -57,20 +57,12 @@ export default function SnapRail({
               },
             ]}
           >
-            <Pressable
+            <TouchableOpacity
               onPress={() => onOpenGroup(selfGroup)}
+              activeOpacity={0.88}
               accessibilityRole="button"
               accessibilityLabel="View your snaps"
-              style={({ pressed, hovered }: any) => [
-                {
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  opacity: pressed ? 0.9 : hovered ? 0.96 : 1,
-                },
-              ]}
+              style={StyleSheet.absoluteFill}
             >
               <AppImage
                 source={resolveFileUrl(selfGroup.snaps[selfGroup.snaps.length - 1]?.media_key)}
@@ -88,36 +80,34 @@ export default function SnapRail({
               <Text style={styles.cardAuthorName} numberOfLines={1}>
                 Your snap
               </Text>
-            </Pressable>
+            </TouchableOpacity>
 
             {/* Sibling add button, not nested inside another button */}
-            <Pressable
+            <TouchableOpacity
               onPress={onAddSnap}
+              activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel="Add a Quick Snap"
-              style={({ pressed, hovered }: any) => [
+              style={[
                 styles.addFloatingBtn,
-                {
-                  backgroundColor: colors.brandSolid,
-                  opacity: pressed ? 0.8 : hovered ? 0.9 : 1,
-                },
+                { backgroundColor: colors.brandSolid },
               ]}
             >
               <Plus size={16} color="#FFFFFF" strokeWidth={3} />
-            </Pressable>
+            </TouchableOpacity>
           </View>
         ) : (
           // No active snap yet: a card that starts one
-          <Pressable
+          <TouchableOpacity
             onPress={onAddSnap}
+            activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel="Add a Quick Snap"
-            style={({ pressed, hovered }: any) => [
+            style={[
               styles.card,
               {
                 backgroundColor: colors.surfaceSunken,
                 borderColor: colors.border,
-                transform: [{ scale: pressed ? 0.98 : hovered ? 1.02 : 1 }],
               },
             ]}
           >
@@ -138,7 +128,7 @@ export default function SnapRail({
                 </Text>
               </View>
             </View>
-          </Pressable>
+          </TouchableOpacity>
         )}
 
         {/* Peers' snaps */}
@@ -152,17 +142,17 @@ export default function SnapRail({
             const mediaUrl = resolveFileUrl(latestSnap?.media_key);
 
             return (
-              <Pressable
+              <TouchableOpacity
                 key={group.author_id}
                 onPress={() => onOpenGroup(group)}
+                activeOpacity={0.88}
                 accessibilityRole="button"
                 accessibilityLabel={`${group.full_name || group.username}'s snaps`}
-                style={({ pressed, hovered }: any) => [
+                style={[
                   styles.card,
                   {
                     backgroundColor: colors.surfaceSunken,
                     borderColor: group.has_unviewed ? colors.brandSolid : colors.border,
-                    transform: [{ scale: pressed ? 0.98 : hovered ? 1.02 : 1 }],
                   },
                 ]}
               >
@@ -199,7 +189,7 @@ export default function SnapRail({
                 <Text style={styles.cardAuthorName} numberOfLines={2}>
                   {group.full_name || group.username}
                 </Text>
-              </Pressable>
+              </TouchableOpacity>
             );
           })
         )}

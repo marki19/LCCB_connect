@@ -206,6 +206,16 @@ export function changeUserRole(id: string, role: CanonicalRole, reason: string):
   });
 }
 
+export function renameUser(id: string, fullName: string, reason: string): Promise<void> {
+  return apiJson(`/admin/users/${encodeURIComponent(id)}/name`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      full_name: fullName.trim(),
+      reason: validateNonEmptyReason(reason, "renameUser"),
+    }),
+  });
+}
+
 export function suspendUser(
   id: string,
   reason: string,

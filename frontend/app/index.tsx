@@ -134,7 +134,7 @@ export default function SplashScreen() {
             textAlign: "center",
           }}
         >
-          Founded 1919 • Academic Network & Repository
+          Academic Network &amp; Repository
         </Text>
 
         <View

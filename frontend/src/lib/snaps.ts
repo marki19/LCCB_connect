@@ -141,6 +141,9 @@ export async function addSnapComment(
 ): Promise<SnapComment> {
   return apiJson<SnapComment>(`/snaps/${snapId}/comments`, {
     method: "POST",
-    body: JSON.stringify({ body, parent_id: parentId ?? null }),
+    body: JSON.stringify({
+      body,
+      ...(parentId ? { parent_id: parentId } : {}),
+    }),
   });
 }

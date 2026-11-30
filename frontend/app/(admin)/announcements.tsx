@@ -43,6 +43,17 @@ function formatDate(value?: string | null) {
   });
 }
 
+function toIsoExpiresAt(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? `${trimmed}T23:59:59` : trimmed;
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error("Expiry date/time is invalid. Use YYYY-MM-DDTHH:MM.");
+  }
+  return date.toISOString();
+}
+
 function Chip({
   label,
   active,
@@ -279,12 +290,13 @@ export default function AdminAnnouncementsScreen() {
     setError("");
     setNotice("");
     try {
+      const parsedExpiresAt = toIsoExpiresAt(expiresAt);
       const result = await sendAnnouncement({
         title: title.trim(),
         body: body.trim(),
         audience,
         pinned,
-        expires_at: expiresAt || null,
+        expires_at: parsedExpiresAt,
       });
       setConfirming(false);
       setTitle("");
@@ -295,7 +307,9 @@ export default function AdminAnnouncementsScreen() {
       showToast({ message: successMsg, tone: "success" });
       await loadHistory(null, false);
     } catch (e: any) {
-      setError(e?.message || "Could not send the announcement.");
+      const msg = e?.message || "Could not send the announcement.";
+      setError(msg);
+      showToast({ message: msg, tone: "error" });
       setConfirming(false);
     } finally {
       setBusy(false);
@@ -314,11 +328,12 @@ export default function AdminAnnouncementsScreen() {
     if (!editingId) return;
     setBusy(true);
     try {
+      const parsedEditExpires = toIsoExpiresAt(editExpiresAt);
       await updateAnnouncement(editingId, {
         title: editTitle.trim() || undefined,
         body: editBody.trim() || undefined,
         pinned: editPinned,
-        expires_at: editExpiresAt || null,
+        expires_at: parsedEditExpires,
       });
       setEditingId(null);
       showToast({ message: "Announcement updated.", tone: "success" });

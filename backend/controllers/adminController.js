@@ -428,11 +428,40 @@ const unlockUser = async (req, res, next) => {
   }
 };
 
+const renameUser = async (req, res, next) => {
+  try {
+    const target = await authorizeTarget(req, res, req.params.id);
+    if (!target) return;
+
+    const nextName = req.body.full_name;
+    await adminModel.renameUser(target.id, nextName);
+    await auditService.recordRequest(req, {
+      action: ACTIONS.USER_RENAME,
+      targetType: "user",
+      targetId: target.id,
+      targetLabel: targetLabel(target),
+      reason: req.body.reason,
+      metadata: {
+        before: target.full_name || null,
+        after: nextName,
+      },
+    });
+
+    res.json({
+      message: "Full name updated",
+      user: await adminModel.getUserById(target.id),
+    });
+  } catch (error) {
+    sendServiceError(error, res, next);
+  }
+};
+
 module.exports = {
   getOverview,
   listUsers,
   getUser,
   changeRole,
+  renameUser,
   suspendUser,
   unsuspendUser,
   forceSignOut,
