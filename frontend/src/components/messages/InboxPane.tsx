@@ -22,6 +22,7 @@ import {
   Clock,
   X,
   Trash2,
+  Hand,
 } from "lucide-react-native";
 import Avatar from "../Avatar";
 import PeerPicker from "../PeerPicker";
@@ -436,15 +437,19 @@ const handleTabChange = (value: string) => {
                   },
                 ]}
               >
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.noteText,
-                    { color: hasNote ? colors.ink : colors.inkSoft },
-                  ]}
-                >
-                  {hasNote ? peer.note : isOnline ? "Active" : "👋"}
-                </Text>
+                {hasNote || isOnline ? (
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.noteText,
+                      { color: hasNote ? colors.ink : colors.inkSoft },
+                    ]}
+                  >
+                    {hasNote ? peer.note : "Active"}
+                  </Text>
+                ) : (
+                  <Hand size={13} color={colors.inkSoft} />
+                )}
                 <View
                   style={[
                     styles.noteBubbleTail,

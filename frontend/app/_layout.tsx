@@ -12,6 +12,7 @@ import { FloatingChatProvider } from "../src/contexts/FloatingChatContext";
 import { SettingsSidebarProvider } from "../src/contexts/SettingsSidebarContext";
 import { FeedFilterProvider } from "../src/contexts/FeedFilterContext";
 import { ToastProvider } from "../src/contexts/ToastContext";
+import PwaInstallToast from "../src/components/PwaInstallToast";
 import { OfflineGate } from "../src/components/ui/OfflineScreen";
 import SettingsSidebar from "../src/components/SettingsSidebar";
 import {
@@ -25,6 +26,7 @@ import {
   isAdminAppPreview,
   setAdminAppPreview,
 } from "../src/lib/panelMode";
+import { isStandalonePwa, registerServiceWorker } from "../src/lib/pwa";
 import {
   observeNotificationTaps,
   observeTokenRefresh,
@@ -43,7 +45,7 @@ if (Platform.OS === "ios") {
 
 // Disable strict Reanimated warnings for layout animations
 configureReanimatedLogger({
-  level: ReanimatedLogLevel.warn,
+  level: ReanimatedLogLevel.error,
   strict: false,
 });
 // Freeze inactive tab/stack screens so background routes don't burn JS thread on Android
@@ -109,6 +111,10 @@ function RouteGuard() {
       if (!initialized) return;
 
       const inAuth = segments[0] === "(auth)";
+      const inPublicWeb =
+        Platform.OS === "web" &&
+        (segments[0] === "landing" ||
+          (!isStandalonePwa() && ((segments as string[]).length === 0 || segments[0] === "index")));
       const inAdmin = segments[0] === "(admin)";
       const inModeration = segments[0] === "(moderation)";
       const inTabs = segments[0] === "(tabs)";
@@ -122,7 +128,7 @@ function RouteGuard() {
       // A fresh sign-in always starts panel-first for desktop admins.
       if (inAuth) setAdminAppPreview(false);
 
-      if (!isAuthenticated && !inAuth) {
+      if (!isAuthenticated && !inAuth && !inPublicWeb) {
         // Not logged in - send to login
         router.replace("/(auth)/login");
       } else if (isAuthenticated && suspended && !inSuspended) {
@@ -144,8 +150,9 @@ function RouteGuard() {
         ) {
           router.replace("/pending-review" as any);
         } else if (
-          profile?.role === "user" &&
-          (profile.account_kind === "outsider" || (profile.email && !isSchoolEmail(profile.email)))
+          (profile?.role === "guest" && profile.verification_status === "unverified") ||
+          (profile?.role === "user" &&
+            (profile.account_kind === "outsider" || (profile.email && !isSchoolEmail(profile.email))))
         ) {
           router.replace("/guest-declaration" as any);
         } else if (
@@ -199,6 +206,7 @@ function RouteGuard() {
       >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="(auth)" />
+        <Stack.Screen name="landing" />
         <Stack.Screen name="(admin)" />
         <Stack.Screen name="(moderation)" />
         <Stack.Screen name="suspended" />
@@ -227,6 +235,10 @@ function RouteGuard() {
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    registerServiceWorker();
+  }, []);
+
   return (
     <SafeAreaProvider>
       <ThemeProvider>
@@ -237,6 +249,7 @@ export default function RootLayout() {
                 <SettingsSidebarProvider>
                   <FeedFilterProvider>
                     <ToastProvider>
+                      <PwaInstallToast />
                       <OfflineGate>
                         <RouteGuard />
                       </OfflineGate>

@@ -9,6 +9,14 @@ import type { Department, Course } from "../types";
  * registration form runs pre-auth), and they return active entries only.
  */
 
+export interface AcademicLevel {
+  id: string;
+  name: string;
+  code?: string | null;
+  sort_order?: number;
+  active?: boolean;
+}
+
 export async function fetchDepartments(): Promise<Department[]> {
   const data = await apiJson<Department[]>("/public/departments");
   return Array.isArray(data) ? data : [];
@@ -19,5 +27,10 @@ export async function fetchCourses(departmentId: string): Promise<Course[]> {
     return [];
   }
   const data = await apiJson<Course[]>(`/public/departments/${encodeURIComponent(departmentId.trim())}/courses`);
+  return Array.isArray(data) ? data : [];
+}
+
+export async function fetchAcademicLevels(): Promise<AcademicLevel[]> {
+  const data = await apiJson<AcademicLevel[]>("/public/academic-levels");
   return Array.isArray(data) ? data : [];
 }

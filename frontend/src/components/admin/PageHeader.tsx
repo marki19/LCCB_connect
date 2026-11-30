@@ -177,7 +177,7 @@ export default function PageHeader({
           }}
         >
           {actions}
-          {onRefresh ? (
+          {onRefresh && !compact ? (
             <RefreshButton onRefresh={onRefresh} refreshing={refreshing} label={refreshLabel} />
           ) : null}
         </View>

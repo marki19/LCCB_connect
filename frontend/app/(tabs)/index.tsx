@@ -37,6 +37,7 @@ import { useTheme } from "../../src/contexts/ThemeContext";
 import { useSettingsSidebar } from "../../src/contexts/SettingsSidebarContext";
 import { useFocusEffect, useRouter } from "expo-router";
 import { apiFetch, apiJson } from "../../src/lib/api";
+import { onUnreadRefresh } from "../../src/lib/realtime";
 import {
   elevation,
   focusRing,
@@ -101,7 +102,7 @@ const FEED_VIEWABILITY_CONFIG = {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { profile } = useAuth();
+  const { profile, refreshProfile } = useAuth();
   const { colors } = useTheme();
   const { openSettingsSidebar } = useSettingsSidebar();
   const isGuest = profile?.role === "guest";
@@ -182,6 +183,17 @@ export default function HomeScreen() {
       console.error("Failed to load unread count:", err);
     }
   }, [isGuest, profile?.id]);
+
+  useEffect(() => {
+    if (isGuest || !profile?.id) return;
+    return onUnreadRefresh((newCount) => {
+      if (typeof newCount === "number") {
+        setUnreadCount(newCount);
+      } else {
+        void fetchUnreadCount();
+      }
+    });
+  }, [isGuest, profile?.id, fetchUnreadCount]);
 
   const activeUser = profile;
   const activeName = activeUser?.full_name || (isGuest ? "Guest Visitor" : "You");
@@ -292,13 +304,20 @@ export default function HomeScreen() {
     loadedRef.current = true;
   }, [filter]);
 
+  const isVerifiedUser =
+    profile?.verification_status === "verified" ||
+    profile?.verification_status === "approved";
+
   useFocusEffect(
     useCallback(() => {
+      if (!isGuest && !isVerifiedUser) {
+        void refreshProfile();
+      }
       void fetchUnifiedFeed();
       void fetchActivePeers();
       void fetchUnreadCount();
       void fetchSnapRail();
-    }, [fetchUnifiedFeed, fetchActivePeers, fetchUnreadCount, fetchSnapRail])
+    }, [isGuest, isVerifiedUser, refreshProfile, fetchUnifiedFeed, fetchActivePeers, fetchUnreadCount, fetchSnapRail])
   );
 
   useEffect(() => {

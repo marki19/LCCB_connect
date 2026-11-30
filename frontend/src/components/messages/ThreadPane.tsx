@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   X,
   Image as ImageIcon,
+  MessageCircle,
 } from "lucide-react-native";
 import Avatar, { PRESENCE_LABELS } from "../Avatar";
 import { useAuth } from "../../contexts/AuthContext";
@@ -626,16 +627,20 @@ export default function ThreadPane({ conversationId, onBack }: ThreadPaneProps) 
               {peerName}
             </Text>
             {peer?.note && !peerTyping ? (
-              <Text
-                numberOfLines={1}
-                style={{
-                  ...TYPE.caption,
-                  color: colors.brand,
-                  fontWeight: "600",
-                }}
-              >
-                💭 &quot;{peer.note}&quot;
-              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <MessageCircle size={12} color={colors.brand} />
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    ...TYPE.caption,
+                    color: colors.brand,
+                    fontWeight: "600",
+                    flexShrink: 1,
+                  }}
+                >
+                  &quot;{peer.note}&quot;
+                </Text>
+              </View>
             ) : (
               <Text
                 numberOfLines={1}

@@ -7,11 +7,13 @@ import {
   TextInput,
   ActivityIndicator,
 } from "react-native";
-import { Building2, GraduationCap, Plus, Power, Check, Layers, Trash2 } from "lucide-react-native";
+import { Building2, GraduationCap, Plus, Layers, MoreVertical, Pencil, Ban, CheckCircle2 } from "lucide-react-native";
 import { apiFetch } from "../../src/lib/api";
 import { useTheme } from "../../src/contexts/ThemeContext";
 import type { Department, Course } from "../../src/types";
 import PageHeader from "../../src/components/admin/PageHeader";
+import Modal from "../../src/components/ui/Modal";
+import Button from "../../src/components/ui/Button";
 
 interface AcademicLevel {
   id: string;
@@ -40,8 +42,13 @@ export default function AdminDepartmentsScreen() {
 
   const [newDept, setNewDept] = useState("");
   const [newCourse, setNewCourse] = useState("");
-  const [newCourseCode, setNewCourseCode] = useState("");
   const [newLevel, setNewLevel] = useState("");
+  const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
+  const [editingItem, setEditingItem] = useState<{
+    kind: "department" | "level" | "course";
+    item: any;
+    name: string;
+  } | null>(null);
 
   const adminJson = async (path: string, init: RequestInit) => {
     const res = await apiFetch(path, init);
@@ -162,11 +169,10 @@ export default function AdminDepartmentsScreen() {
         body: JSON.stringify({
           department_id: selectedId,
           name: newCourse.trim(),
-          code: newCourseCode.trim() || null,
+          code: null,
         }),
       });
       setNewCourse("");
-      setNewCourseCode("");
       await loadCourses(selectedId);
     });
 
@@ -220,13 +226,107 @@ export default function AdminDepartmentsScreen() {
       await loadAcademicLevels();
     });
 
-  const deleteAcademicLevel = (l: AcademicLevel) =>
-    run(async () => {
-      await adminJson(`/admin/academic-levels/${l.id}`, {
-        method: "DELETE",
-      });
-      await loadAcademicLevels();
-    });
+  const saveEdit = async () => {
+    if (!editingItem) return;
+    const { kind, item, name } = editingItem;
+    setEditingItem(null);
+    if (kind === "department") {
+      await renameDepartment(item, name);
+    } else if (kind === "level") {
+      await renameAcademicLevel(item, name);
+    } else {
+      await renameCourse(item, name);
+    }
+  };
+
+  const renderOptionsMenu = (
+    menuKey: string,
+    kind: "department" | "level" | "course",
+    item: { id: string; name: string; is_active: boolean },
+    onToggle: () => void
+  ) => {
+    const isOpen = openMenuKey === menuKey;
+    return (
+      <View style={{ position: "relative" }}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`Options for ${item.name}`}
+          onPress={(e: any) => {
+            e?.stopPropagation?.();
+            setOpenMenuKey(isOpen ? null : menuKey);
+          }}
+          style={{ padding: 6, borderRadius: 8 }}
+        >
+          <MoreVertical color={colors.textSecondary} size={17} />
+        </TouchableOpacity>
+        {isOpen ? (
+          <View
+            style={{
+              position: "absolute",
+              right: 0,
+              top: 32,
+              zIndex: 50,
+              minWidth: 140,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: colors.borderStrong,
+              backgroundColor: colors.surfaceElevated || colors.surface,
+              paddingVertical: 4,
+              shadowColor: "#000",
+              shadowOpacity: 0.2,
+              shadowRadius: 8,
+              elevation: 6,
+            }}
+          >
+            <TouchableOpacity
+              onPress={() => {
+                setOpenMenuKey(null);
+                setEditingItem({ kind, item, name: item.name });
+              }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+              }}
+            >
+              <Pencil size={14} color={colors.textPrimary} />
+              <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textPrimary }}>Edit</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                setOpenMenuKey(null);
+                onToggle();
+              }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+              }}
+            >
+              {item.is_active ? (
+                <Ban size={14} color={colors.destructiveText} />
+              ) : (
+                <CheckCircle2 size={14} color={colors.success} />
+              )}
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: "600",
+                  color: item.is_active ? colors.destructiveText : colors.success,
+                }}
+              >
+                {item.is_active ? "Disable" : "Enable"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+      </View>
+    );
+  };
 
   return (
     <ScrollView
@@ -321,6 +421,7 @@ export default function AdminDepartmentsScreen() {
               <TouchableOpacity
                 key={d.id}
                 onPress={() => {
+                  setOpenMenuKey(null);
                   setSelectedId(d.id);
                   setCourses([]);
                 }}
@@ -335,22 +436,19 @@ export default function AdminDepartmentsScreen() {
                   borderWidth: 1,
                   borderColor: selectedId === d.id ? colors.primary : colors.divider,
                   backgroundColor: selectedId === d.id ? colors.primarySurface : colors.surfaceSunken,
-                  opacity: d.is_active ? 1 : 0.5,
+                  opacity: d.is_active ? 1 : 0.55,
+                  zIndex: openMenuKey === `dept:${d.id}` ? 30 : 1,
                 }}
               >
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <TextInput
-                    style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary }}
-                    defaultValue={d.name}
-                    onEndEditing={(e) => renameDepartment(d, e.nativeEvent.text)}
-                  />
-                  {d.code ? (
-                    <Text style={{ fontSize: 11, color: colors.textTertiary, marginTop: 2 }}>{d.code}</Text>
+                <View style={{ flex: 1, paddingRight: 8, flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Text style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary }} numberOfLines={1}>
+                    {d.name}
+                  </Text>
+                  {!d.is_active ? (
+                    <Text style={{ fontSize: 11, fontWeight: "600", color: colors.textTertiary }}>Disabled</Text>
                   ) : null}
                 </View>
-                <TouchableOpacity onPress={() => toggleDepartment(d)} style={{ padding: 6 }}>
-                  <Power color={d.is_active ? colors.success : colors.textDisabled} size={17} />
-                </TouchableOpacity>
+                {renderOptionsMenu(`dept:${d.id}`, "department", d, () => toggleDepartment(d))}
               </TouchableOpacity>
             ))
           )}
@@ -431,30 +529,19 @@ export default function AdminDepartmentsScreen() {
                     borderWidth: 1,
                     borderColor: colors.divider,
                     backgroundColor: colors.surfaceSunken,
-                    opacity: l.is_active ? 1 : 0.5,
+                    opacity: l.is_active ? 1 : 0.55,
+                    zIndex: openMenuKey === `level:${l.id}` ? 30 : 1,
                   }}
                 >
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <TextInput
-                      style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary }}
-                      defaultValue={l.name}
-                      onEndEditing={(e) => renameAcademicLevel(l, e.nativeEvent.text)}
-                    />
-                    {l.is_active ? (
-                      <View style={{ flexDirection: "row", alignItems: "center", marginTop: 2 }}>
-                        <Check color={colors.success} size={12} />
-                      </View>
+                  <View style={{ flex: 1, paddingRight: 8, flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary }} numberOfLines={1}>
+                      {l.name}
+                    </Text>
+                    {!l.is_active ? (
+                      <Text style={{ fontSize: 11, fontWeight: "600", color: colors.textTertiary }}>Disabled</Text>
                     ) : null}
                   </View>
-
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                    <TouchableOpacity onPress={() => toggleAcademicLevel(l)} style={{ padding: 6 }}>
-                      <Power color={l.is_active ? colors.success : colors.textDisabled} size={17} />
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => deleteAcademicLevel(l)} style={{ padding: 6 }}>
-                      <Trash2 color={colors.destructive} size={16} />
-                    </TouchableOpacity>
-                  </View>
+                  {renderOptionsMenu(`level:${l.id}`, "level", l, () => toggleAcademicLevel(l))}
                 </View>
               ))
             )}
@@ -505,23 +592,6 @@ export default function AdminDepartmentsScreen() {
                   value={newCourse}
                   onChangeText={setNewCourse}
                 />
-                <TextInput
-                  style={{
-                    width: 80,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: colors.inputBorder,
-                    backgroundColor: colors.inputBg,
-                    paddingHorizontal: 12,
-                    paddingVertical: 10,
-                    fontSize: 13,
-                    color: colors.textPrimary,
-                  }}
-                  placeholder="Code"
-                  placeholderTextColor={colors.textMuted}
-                  value={newCourseCode}
-                  onChangeText={setNewCourseCode}
-                />
                 <TouchableOpacity
                   onPress={addCourse}
                   disabled={busy}
@@ -557,27 +627,19 @@ export default function AdminDepartmentsScreen() {
                       borderWidth: 1,
                       borderColor: colors.divider,
                       backgroundColor: colors.surfaceSunken,
-                      opacity: c.is_active ? 1 : 0.5,
+                      opacity: c.is_active ? 1 : 0.55,
+                      zIndex: openMenuKey === `course:${c.id}` ? 30 : 1,
                     }}
                   >
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-                      <TextInput
-                        style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary }}
-                        defaultValue={c.name}
-                        onEndEditing={(e) => renameCourse(c, e.nativeEvent.text)}
-                      />
-                      <View style={{ flexDirection: "row", alignItems: "center", marginTop: 2 }}>
-                        {c.code ? (
-                          <Text style={{ fontSize: 11, color: colors.textTertiary, marginRight: 8 }}>
-                            {c.code}
-                          </Text>
-                        ) : null}
-                        {c.is_active ? <Check color={colors.success} size={12} /> : null}
-                      </View>
+                    <View style={{ flex: 1, paddingRight: 8, flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <Text style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary }} numberOfLines={1}>
+                        {c.name}
+                      </Text>
+                      {!c.is_active ? (
+                        <Text style={{ fontSize: 11, fontWeight: "600", color: colors.textTertiary }}>Disabled</Text>
+                      ) : null}
                     </View>
-                    <TouchableOpacity onPress={() => toggleCourse(c)} style={{ padding: 6 }}>
-                      <Power color={c.is_active ? colors.success : colors.textDisabled} size={17} />
-                    </TouchableOpacity>
+                    {renderOptionsMenu(`course:${c.id}`, "course", c, () => toggleCourse(c))}
                   </View>
                 ))
               )}
@@ -585,6 +647,47 @@ export default function AdminDepartmentsScreen() {
           )}
         </View>
       </View>
+
+      <Modal
+        visible={!!editingItem}
+        onClose={() => setEditingItem(null)}
+        maxWidth={420}
+        accessibilityLabel="Edit catalog item"
+      >
+        <View style={{ padding: 24, gap: 16 }}>
+          <Text style={{ fontSize: 17, fontWeight: "800", color: colors.textPrimary }}>
+            {editingItem?.kind === "department"
+              ? "Edit department"
+              : editingItem?.kind === "level"
+                ? "Edit academic level"
+                : "Edit course"}
+          </Text>
+          <TextInput
+            value={editingItem?.name ?? ""}
+            onChangeText={(text) =>
+              setEditingItem((prev) => (prev ? { ...prev, name: text } : null))
+            }
+            placeholder="Name"
+            placeholderTextColor={colors.textMuted}
+            autoFocus
+            onSubmitEditing={saveEdit}
+            style={{
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: colors.inputBorder,
+              backgroundColor: colors.inputBg,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              fontSize: 14,
+              color: colors.textPrimary,
+            }}
+          />
+          <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 10 }}>
+            <Button label="Cancel" variant="secondary" onPress={() => setEditingItem(null)} />
+            <Button label="Save" onPress={saveEdit} loading={busy} />
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }

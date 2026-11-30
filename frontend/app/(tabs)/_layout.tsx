@@ -22,7 +22,7 @@ import {
 import { elevation, RADIUS, SPACE } from "../../src/lib/tokens";
 import { useState, useEffect } from "react";
 import { apiJson } from "../../src/lib/api";
-import { onMessage, onConversation, onUnreadRefresh } from "../../src/lib/realtime";
+import { onMessage, onConversation, onUnreadRefresh, emitUnreadRefresh } from "../../src/lib/realtime";
 
 type TabItem = {
   name: string;
@@ -32,7 +32,7 @@ type TabItem = {
 
 const TAB_ITEMS: readonly TabItem[] = [
   { name: "capstones", label: "Projects", Icon: FolderGit2 },
-  { name: "search", label: "Repositories", Icon: BookOpen },
+  { name: "repositories", label: "Repositories", Icon: BookOpen },
   { name: "index", label: "Home", Icon: Home },
   { name: "messages", label: "Chats", Icon: MessageCircle },
   { name: "notifications", label: "Notifications", Icon: Bell },
@@ -51,6 +51,7 @@ export default function TabsLayout() {
         screenOptions={{ headerShown: false, tabBarPosition: "bottom" }}
       >
         <Tabs.Screen name="capstones" />
+        <Tabs.Screen name="repositories" />
         <Tabs.Screen name="search" />
         <Tabs.Screen name="index" />
         <Tabs.Screen name="messages" />
@@ -83,7 +84,7 @@ function MobileTabBar({
   navigateToTab,
 }: any) {
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { profile } = useAuth();
   const { unreadCount: unreadNotifications } = useNotifications();
   const [unreadMessages, setUnreadMessages] = useState(0);
@@ -103,6 +104,7 @@ function MobileTabBar({
         ).catch(() => ({ unread: 0 }));
         if (!cancelled && typeof msgData?.unread === "number") {
           setUnreadMessages(msgData.unread);
+          emitUnreadRefresh(msgData.unread);
         }
       } catch {
         // Best effort
@@ -178,11 +180,19 @@ function MobileTabBar({
               },
             ]}
           >
-            {/* Tab icon in bubble */}
+            {/* Tab icon in soft pill */}
             <View
               style={[
                 styles.iconBubble,
-                { backgroundColor: focused ? colors.brandWash : "transparent" },
+                {
+                  borderRadius: 999,
+                  overflow: "hidden",
+                  backgroundColor: focused
+                    ? isDark
+                      ? "rgba(130, 169, 255, 0.10)"
+                      : "rgba(14, 60, 156, 0.08)"
+                    : "transparent",
+                },
               ]}
             >
               <Icon
@@ -238,9 +248,10 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   iconBubble: {
-    width: 44,
+    width: 48,
     height: 28,
-    borderRadius: RADIUS.md,
+    borderRadius: 999,
+    overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
   },

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Modal,
   Platform,
@@ -42,19 +42,30 @@ const DAYS_OF_WEEK = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
 /**
  * Strips non-digits and inserts dashes automatically as the user types.
- * Supports:
- * - YYYY-MM-DD (up to 10 chars)
- * - YYYY-MM-DDTHH:mm (up to 16 chars)
+ * When typing forward in "date" mode, appends "-" immediately after YYYY (4 digits)
+ * and MM (6 digits). When backspacing a trailing "-", removes the preceding digit
+ * so the cursor never gets stuck.
  */
-function applyDateMask(raw: string, mode: DatePickerMode): string {
-  // Strip everything except digits, 'T', and ':'
-  const clean = raw.replace(/[^\dT:]/g, "");
-  const digits = clean.replace(/\D/g, "");
+function applyDateMask(raw: string, mode: DatePickerMode, prevValue = ""): string {
+  const isDeleting = raw.length < prevValue.length;
+  // If user backspaced the auto-inserted trailing dash, drop the digit before it too
+  let source = raw;
+  if (mode === "date" && isDeleting && prevValue.endsWith("-") && !raw.endsWith("-")) {
+    source = raw.slice(0, -1);
+  }
+
+  const clean = source.replace(/[^\dT:]/g, "");
+  const digits = clean.replace(/\D/g, "").slice(0, mode === "date" ? 8 : 12);
 
   if (mode === "date") {
-    // Format as YYYY-MM-DD
-    if (digits.length <= 4) return digits;
-    if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+    if (digits.length < 4) return digits;
+    if (digits.length === 4) return isDeleting ? digits : `${digits}-`;
+    if (digits.length < 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+    if (digits.length === 6) {
+      return isDeleting
+        ? `${digits.slice(0, 4)}-${digits.slice(4)}`
+        : `${digits.slice(0, 4)}-${digits.slice(4, 6)}-`;
+    }
     return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
   }
 
@@ -110,6 +121,61 @@ export default function DatePickerField({
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const yearInputRef = useRef<any>(null);
+  const monthInputRef = useRef<any>(null);
+  const dayInputRef = useRef<any>(null);
+
+  // Split YYYY-MM-DD into 3 segments for date mode
+  const [segY = "", segM = "", segD = ""] = useMemo(() => {
+    if (mode !== "date" || !value) return ["", "", ""];
+    const parts = value.split("-");
+    return [parts[0] || "", parts[1] || "", parts[2] || ""];
+  }, [mode, value]);
+
+  const emitDateSegments = (y: string, m: string, d: string) => {
+    if (!y && !m && !d) {
+      onChange("");
+      return;
+    }
+    if (d) {
+      onChange(`${y}-${m}-${d}`);
+    } else if (m) {
+      onChange(`${y}-${m}`);
+    } else {
+      onChange(y);
+    }
+  };
+
+  const handleYearChange = (text: string) => {
+    const digits = text.replace(/\D/g, "");
+    if (digits.length > 4) {
+      // Support pasting full YYYY-MM-DD or YYYYMMDD
+      const y = digits.slice(0, 4);
+      const m = digits.slice(4, 6);
+      const d = digits.slice(6, 8);
+      emitDateSegments(y, m, d);
+      if (d) dayInputRef.current?.focus();
+      else if (m) monthInputRef.current?.focus();
+      return;
+    }
+    emitDateSegments(digits, segM, segD);
+    if (digits.length === 4) {
+      monthInputRef.current?.focus();
+    }
+  };
+
+  const handleMonthChange = (text: string) => {
+    const digits = text.replace(/\D/g, "").slice(0, 2);
+    emitDateSegments(segY, digits, segD);
+    if (digits.length === 2) {
+      dayInputRef.current?.focus();
+    }
+  };
+
+  const handleDayChange = (text: string) => {
+    const digits = text.replace(/\D/g, "").slice(0, 2);
+    emitDateSegments(segY, segM, digits);
+  };
 
   // Calendar view navigation state
   const parts = useMemo(() => parseDateParts(value), [value]);
@@ -133,7 +199,7 @@ export default function DatePickerField({
   };
 
   const handleTextChange = (text: string) => {
-    const masked = applyDateMask(text, mode);
+    const masked = applyDateMask(text, mode, value);
     onChange(masked);
   };
 
@@ -296,26 +362,122 @@ export default function DatePickerField({
           !compact && focusRing(colors, focused),
         ]}
       >
-        <TextInput
-          value={value}
-          onChangeText={handleTextChange}
-          placeholder={placeholder || defaultPlaceholder}
-          placeholderTextColor={colors.textMuted}
-          editable={editable}
-          keyboardType="numeric"
-          maxLength={mode === "datetime" ? 16 : 10}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          style={[
-            {
-              flex: 1,
-              fontSize: compact ? 12 : 14,
-              color: colors.textPrimary,
-              paddingVertical: compact ? 4 : 8,
-            },
-            inputStyle,
-          ]}
-        />
+        {mode === "date" ? (
+          <View style={{ flex: 1, flexDirection: "row", alignItems: "center" }}>
+            <TextInput
+              ref={yearInputRef}
+              value={segY}
+              onChangeText={handleYearChange}
+              placeholder="YYYY"
+              placeholderTextColor={colors.textMuted}
+              editable={editable}
+              keyboardType="numeric"
+              maxLength={8}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              style={[
+                {
+                  width: compact ? 38 : 44,
+                  fontSize: compact ? 12 : 14,
+                  color: colors.textPrimary,
+                  paddingVertical: compact ? 4 : 8,
+                  paddingHorizontal: 0,
+                  textAlign: "center",
+                  ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
+                },
+                inputStyle,
+              ]}
+              accessibilityLabel="Birth year"
+            />
+            <Text style={{ color: segY.length === 4 ? colors.textPrimary : colors.textMuted, fontSize: compact ? 12 : 14, fontWeight: "600" }}>
+              -
+            </Text>
+            <TextInput
+              ref={monthInputRef}
+              value={segM}
+              onChangeText={handleMonthChange}
+              onKeyPress={({ nativeEvent }) => {
+                if (nativeEvent.key === "Backspace" && !segM) {
+                  yearInputRef.current?.focus();
+                }
+              }}
+              placeholder="MM"
+              placeholderTextColor={colors.textMuted}
+              editable={editable}
+              keyboardType="numeric"
+              maxLength={2}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              style={[
+                {
+                  width: compact ? 26 : 30,
+                  fontSize: compact ? 12 : 14,
+                  color: colors.textPrimary,
+                  paddingVertical: compact ? 4 : 8,
+                  paddingHorizontal: 0,
+                  textAlign: "center",
+                  ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
+                },
+                inputStyle,
+              ]}
+              accessibilityLabel="Birth month"
+            />
+            <Text style={{ color: segM.length === 2 ? colors.textPrimary : colors.textMuted, fontSize: compact ? 12 : 14, fontWeight: "600" }}>
+              -
+            </Text>
+            <TextInput
+              ref={dayInputRef}
+              value={segD}
+              onChangeText={handleDayChange}
+              onKeyPress={({ nativeEvent }) => {
+                if (nativeEvent.key === "Backspace" && !segD) {
+                  monthInputRef.current?.focus();
+                }
+              }}
+              placeholder="DD"
+              placeholderTextColor={colors.textMuted}
+              editable={editable}
+              keyboardType="numeric"
+              maxLength={2}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              style={[
+                {
+                  width: compact ? 26 : 30,
+                  fontSize: compact ? 12 : 14,
+                  color: colors.textPrimary,
+                  paddingVertical: compact ? 4 : 8,
+                  paddingHorizontal: 0,
+                  textAlign: "center",
+                  ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
+                },
+                inputStyle,
+              ]}
+              accessibilityLabel="Birth day"
+            />
+          </View>
+        ) : (
+          <TextInput
+            value={value}
+            onChangeText={handleTextChange}
+            placeholder={placeholder || defaultPlaceholder}
+            placeholderTextColor={colors.textMuted}
+            editable={editable}
+            keyboardType="numeric"
+            maxLength={16}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            style={[
+              {
+                flex: 1,
+                fontSize: compact ? 12 : 14,
+                color: colors.textPrimary,
+                paddingVertical: compact ? 4 : 8,
+              },
+              inputStyle,
+            ]}
+          />
+        )}
 
         {value && editable ? (
           <TouchableOpacity

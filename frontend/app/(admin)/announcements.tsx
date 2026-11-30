@@ -10,7 +10,7 @@ import {
   updateAnnouncement,
   deleteAnnouncement,
 } from "../../src/lib/adminApi";
-import { fetchDepartments, fetchCourses } from "../../src/lib/catalog";
+import { fetchDepartments, fetchCourses, fetchAcademicLevels } from "../../src/lib/catalog";
 import { useAuth } from "../../src/contexts/AuthContext";
 import { useTheme } from "../../src/contexts/ThemeContext";
 import { useToast } from "../../src/contexts/ToastContext";
@@ -28,16 +28,6 @@ const ROLE_OPTIONS = [
   { value: "departmentAdmin", label: "Dept. admins" },
   { value: "admin", label: "Admins" },
   { value: "superadmin", label: "Superadmins" },
-] as const;
-
-const ACADEMIC_LEVELS = [
-  "1st Year",
-  "2nd Year",
-  "3rd Year",
-  "4th Year",
-  "5th Year",
-  "IBED",
-  "Integrated Studies",
 ] as const;
 
 function formatDate(value?: string | null) {
@@ -118,6 +108,7 @@ export default function AdminAnnouncementsScreen() {
   const [expiresAt, setExpiresAt] = useState("");
 
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [academicLevels, setAcademicLevels] = useState<string[]>([]);
   const [courses, setCourses] = useState<{ id: string; name: string; department_id: string }[]>([]);
   const [filteredCourses, setFilteredCourses] = useState<{ id: string; name: string; department_id: string }[]>([]);
 
@@ -139,7 +130,7 @@ export default function AdminAnnouncementsScreen() {
   const [editExpiresAt, setEditExpiresAt] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // Load departments on mount
+  // Load departments and academic levels on mount
   useEffect(() => {
     let cancelled = false;
     fetchDepartments()
@@ -148,7 +139,13 @@ export default function AdminAnnouncementsScreen() {
         setDepartments(rows);
         if (rows[0]?.id && !isCampusAdmin) setDepartmentId(rows[0].id);
       })
-      .catch(() => undefined);
+      .catch(() => {});
+    fetchAcademicLevels()
+      .then((rows) => {
+        if (cancelled) return;
+        setAcademicLevels(rows.map((r) => r.name));
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -548,7 +545,7 @@ export default function AdminAnnouncementsScreen() {
 
           {audienceType === "year_level" ? (
             <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap" }}>
-              {ACADEMIC_LEVELS.map((level) => (
+              {academicLevels.map((level) => (
                 <Chip
                   key={level}
                   label={level}
@@ -807,9 +804,12 @@ export default function AdminAnnouncementsScreen() {
                     </View>
                   ) : (
                     <>
-                      <Text style={{ fontSize: 14, fontWeight: "700", color: colors.textPrimary }}>
-                        {item.pinned ? "📌 " : ""}{item.title}
-                      </Text>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                        {item.pinned ? <Pin size={14} color={colors.brand} /> : null}
+                        <Text style={{ fontSize: 14, fontWeight: "700", color: colors.textPrimary, flexShrink: 1 }}>
+                          {item.title}
+                        </Text>
+                      </View>
                       <Text style={{ marginTop: 4, fontSize: 13, lineHeight: 18, color: colors.textSecondary }} numberOfLines={3}>
                         {item.body}
                       </Text>

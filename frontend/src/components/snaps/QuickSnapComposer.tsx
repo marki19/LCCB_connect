@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, Pressable, StyleSheet, ActivityIndicator } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
 import { Camera, Image as ImageIcon, X } from "lucide-react-native";
 import Modal from "../ui/Modal";
 import { useTheme } from "../../contexts/ThemeContext";
@@ -88,41 +88,36 @@ export default function QuickSnapComposer({
       <View style={styles.container}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.ink }]}>Quick Snap</Text>
-          <Pressable
+          <TouchableOpacity
             onPress={onClose}
             disabled={busy}
             hitSlop={8}
+            activeOpacity={0.75}
             accessibilityRole="button"
             accessibilityLabel="Close"
-            style={({ pressed, hovered }: any) => [
-              styles.closeBtn,
-              {
-                backgroundColor: colors.surfaceSunken,
-                opacity: pressed ? 0.7 : hovered ? 0.9 : 1,
-              },
-            ]}
+            style={[styles.closeBtn, { backgroundColor: colors.surfaceSunken }]}
           >
             <X size={18} color={colors.ink} />
-          </Pressable>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.audienceRow}>
           {AUDIENCES.map((option) => {
             const selected = audience === option.value;
             return (
-              <Pressable
+              <TouchableOpacity
                 key={option.value}
                 onPress={() => setAudience(option.value)}
                 disabled={busy}
+                activeOpacity={0.8}
                 accessibilityRole="button"
                 accessibilityLabel={option.label}
                 accessibilityState={{ selected }}
-                style={({ pressed, hovered }: any) => [
+                style={[
                   styles.audienceChip,
                   {
                     backgroundColor: selected ? colors.brandSolid : colors.surfaceSunken,
                     borderColor: selected ? colors.brandSolid : colors.border,
-                    opacity: pressed ? 0.8 : hovered ? 0.94 : 1,
                   },
                 ]}
               >
@@ -134,7 +129,7 @@ export default function QuickSnapComposer({
                 >
                   {option.label}
                 </Text>
-              </Pressable>
+              </TouchableOpacity>
             );
           })}
         </View>
@@ -146,17 +141,16 @@ export default function QuickSnapComposer({
           </View>
         ) : (
           <View style={styles.actions}>
-            <Pressable
+            <TouchableOpacity
               onPress={handleCapture}
+              activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel="Take Photo or Video"
-              style={({ pressed, hovered }: any) => [
+              style={[
                 styles.actionBtn,
                 {
                   backgroundColor: colors.surfaceSunken,
                   borderColor: colors.border,
-                  opacity: pressed ? 0.8 : hovered ? 0.92 : 1,
-                  transform: [{ scale: pressed ? 0.99 : 1 }],
                 },
               ]}
             >
@@ -164,19 +158,18 @@ export default function QuickSnapComposer({
                 <Camera size={24} color={colors.brand} />
               </View>
               <Text style={[styles.actionTitle, { color: colors.ink }]}>Use Camera</Text>
-            </Pressable>
+            </TouchableOpacity>
 
-            <Pressable
+            <TouchableOpacity
               onPress={handlePick}
+              activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel="Upload from Gallery"
-              style={({ pressed, hovered }: any) => [
+              style={[
                 styles.actionBtn,
                 {
                   backgroundColor: colors.surfaceSunken,
                   borderColor: colors.border,
-                  opacity: pressed ? 0.8 : hovered ? 0.92 : 1,
-                  transform: [{ scale: pressed ? 0.99 : 1 }],
                 },
               ]}
             >
@@ -184,7 +177,7 @@ export default function QuickSnapComposer({
                 <ImageIcon size={24} color={colors.success} />
               </View>
               <Text style={[styles.actionTitle, { color: colors.ink }]}>Upload Photo / Video</Text>
-            </Pressable>
+            </TouchableOpacity>
           </View>
         )}
       </View>

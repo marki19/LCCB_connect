@@ -587,6 +587,7 @@ function ActivityPanel({ data, colors }: { data: AdminOverview; colors: ThemeTok
           onPress={() => router.push("/(admin)/audit" as any)}
           style={({ pressed }) => ({
             minHeight: 30,
+            flexShrink: 0,
             flexDirection: "row",
             alignItems: "center",
             gap: 5,
@@ -596,6 +597,7 @@ function ActivityPanel({ data, colors }: { data: AdminOverview; colors: ThemeTok
           })}
         >
           <Text
+            numberOfLines={1}
             style={{ ...CONSOLE_TEXT.caption, fontSize: 12, fontWeight: "700", color: colors.brand }}
           >
             Open audit log

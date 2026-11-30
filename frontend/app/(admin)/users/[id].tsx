@@ -120,7 +120,6 @@ export default function AdminUserDossierScreen() {
   const [target, setTarget] = useState<AdminDossier | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [selectedRole, setSelectedRole] = useState("");
@@ -165,11 +164,9 @@ export default function AdminUserDossierScreen() {
   const run = async (action: () => Promise<unknown>, message: string) => {
     setBusy(true);
     setError("");
-    setNotice("");
     try {
       await action();
       setDialog(null);
-      setNotice(message);
       showToast({ message, tone: "success" });
       await load();
     } catch (e: any) {
@@ -332,26 +329,6 @@ export default function AdminUserDossierScreen() {
           <Text style={{ fontWeight: "600", color: colors.destructiveText }}>{error}</Text>
         </View>
       ) : null}
-      {notice ? (
-        <View
-          style={{
-            marginBottom: 16,
-            flexDirection: "row",
-            alignItems: "center",
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: colors.success,
-            backgroundColor: colors.successSurface,
-            padding: 16,
-          }}
-        >
-          <CheckCircle2 size={18} color={colors.success} />
-          <Text style={{ marginLeft: 8, flex: 1, fontWeight: "600", color: colors.successText }}>
-            {notice}
-          </Text>
-        </View>
-      ) : null}
-
       {loading && !target ? (
         <View style={{ minHeight: 320, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator accessibilityLabel="Loading" size="large" color={colors.primary} />

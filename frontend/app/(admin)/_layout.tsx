@@ -36,8 +36,13 @@ import { focusRing, RADIUS, sansFamily, SPACE, type ThemeTokens } from "../../sr
 import { canAccessAdminPanel, isAdminRole, isSuperAdminRole } from "../../src/lib/roles";
 import { setAdminAppPreview } from "../../src/lib/panelMode";
 import { isSessionAal2 } from "../../src/lib/auth";
+import { getAdminOverview } from "../../src/lib/adminApi";
+import { apiJson } from "../../src/lib/api";
+import { onNotification } from "../../src/lib/realtime";
 import AdminMfaGate from "../../src/components/admin/AdminMfaGate";
 import { CONSOLE_TEXT } from "../../src/components/admin/consoleTheme";
+import { AppImage } from "../../src/components/AppImage";
+import { resolveFileUrl } from "../../src/lib/files";
 
 const SIDEBAR_ANIMATION_MS = 220;
 const MOBILE_TAB_BAR_HEIGHT = 72;
@@ -48,6 +53,7 @@ type NavEntry = {
   shortLabel?: string;
   path: string;
   icon: any;
+  badgeCount?: number;
 };
 
 type NavItemProps = {
@@ -55,11 +61,12 @@ type NavItemProps = {
   label: string;
   active: boolean;
   collapsed: boolean;
+  badgeCount?: number;
   onPress: () => void;
   colors: ThemeTokens;
 };
 
-function NavItem({ icon: Icon, label, active, collapsed, onPress, colors }: NavItemProps) {
+function NavItem({ icon: Icon, label, active, collapsed, badgeCount = 0, onPress, colors }: NavItemProps) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
 
@@ -110,26 +117,59 @@ function NavItem({ icon: Icon, label, active, collapsed, onPress, colors }: NavI
         color={active ? colors.navTextActive : colors.navText}
         strokeWidth={active ? 2.2 : 1.9}
       />
-      {!collapsed ? (
-        <Text
-          numberOfLines={1}
+      {collapsed && badgeCount > 0 ? (
+        <View
           style={{
-            marginLeft: SPACE.x3,
-            fontFamily: sansFamily,
-            fontSize: 15.5,
-            lineHeight: 20,
-            fontWeight: active ? "600" : "500",
-            color: active ? colors.navTextActive : colors.navText,
+            position: "absolute",
+            top: 9,
+            right: 22,
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: colors.coral,
           }}
-        >
-          {label}
-        </Text>
+        />
+      ) : null}
+      {!collapsed ? (
+        <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginLeft: SPACE.x3 }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              fontFamily: sansFamily,
+              fontSize: 15.5,
+              lineHeight: 20,
+              fontWeight: active ? "600" : "500",
+              color: active ? colors.navTextActive : colors.navText,
+              flexShrink: 1,
+            }}
+          >
+            {label}
+          </Text>
+          {badgeCount > 0 ? (
+            <View
+              style={{
+                minWidth: 20,
+                height: 20,
+                borderRadius: 10,
+                paddingHorizontal: 6,
+                backgroundColor: colors.coral,
+                alignItems: "center",
+                justifyContent: "center",
+                marginLeft: SPACE.x2,
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: "700", color: "#FFFFFF" }}>
+                {badgeCount > 99 ? "99+" : badgeCount}
+              </Text>
+            </View>
+          ) : null}
+        </View>
       ) : null}
     </Pressable>
   );
 }
 
-function MobileTabItem({ icon: Icon, label, active, onPress, colors }: { icon: any; label: string; active: boolean; onPress: () => void; colors: ThemeTokens }) {
+function MobileTabItem({ icon: Icon, label, active, badgeCount = 0, onPress, colors }: { icon: any; label: string; active: boolean; badgeCount?: number; onPress: () => void; colors: ThemeTokens }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -137,23 +177,54 @@ function MobileTabItem({ icon: Icon, label, active, onPress, colors }: { icon: a
       accessibilityState={{ selected: active }}
       onPress={onPress}
       style={{
-        minWidth: 74,
+        flex: 1,
+        minWidth: 0,
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
         gap: 3,
-        paddingVertical: 8,
-        paddingHorizontal: 10,
+        paddingVertical: 6,
+        paddingHorizontal: 2,
         minHeight: 54,
-        borderRadius: RADIUS.sm,
-        backgroundColor: active ? colors.navHoverBg : "transparent",
       }}
     >
-      <Icon
-        size={active ? 24 : 22}
-        color={active ? colors.navAccent : colors.navText}
-        strokeWidth={active ? 2.5 : 1.8}
-      />
+      <View
+        style={{
+          position: "relative",
+          width: 44,
+          height: 28,
+          borderRadius: 14,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: active ? colors.navHoverBg : "transparent",
+        }}
+      >
+        <Icon
+          size={active ? 20 : 19}
+          color={active ? colors.navAccent : colors.navText}
+          strokeWidth={active ? 2.4 : 1.8}
+        />
+        {badgeCount > 0 ? (
+          <View
+            style={{
+              position: "absolute",
+              top: -2,
+              right: 2,
+              minWidth: 16,
+              height: 16,
+              borderRadius: 8,
+              paddingHorizontal: 4,
+              backgroundColor: colors.coral,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text style={{ fontSize: 9, fontWeight: "800", color: "#FFFFFF" }}>
+              {badgeCount > 99 ? "99+" : badgeCount}
+            </Text>
+          </View>
+        ) : null}
+      </View>
       <Text
         numberOfLines={1}
         style={{
@@ -298,14 +369,88 @@ export default function AdminLayout() {
     return relative === target || relative.startsWith(`${target}/`);
   };
 
+  const [badgeCounts, setBadgeCounts] = useState({
+    verifications: 0,
+    reports: 0,
+    moderation: 0,
+  });
+
+  useEffect(() => {
+    if (!canSeePanel || !profile?.id) return;
+    if (canSeeCampusTools && !isSessionAal2(session?.access_token)) return;
+    let cancelled = false;
+
+    const loadAdminBadges = async () => {
+      try {
+        if (canSeeCampusTools) {
+          const [overview, verRes] = await Promise.all([
+            getAdminOverview().catch(() => null),
+            apiJson<{ requests?: any[] }>("/verification/queue?status=pending&limit=100").catch(() => ({ requests: [] })),
+          ]);
+          if (cancelled) return;
+          const reportCounts = (overview as any)?.reports ?? (overview as any)?.content?.reports;
+          const reports =
+            (reportCounts?.message_reports ?? 0) +
+            (reportCounts?.flagged_posts ?? 0) +
+            (reportCounts?.flagged_comments ?? 0) +
+            (reportCounts?.flagged_theses ?? 0);
+          setBadgeCounts({
+            verifications: Array.isArray(verRes?.requests) ? verRes.requests.length : 0,
+            reports,
+            moderation: 0,
+          });
+        } else {
+          const [verRes, modRes] = await Promise.all([
+            apiJson<{ requests?: any[] }>("/verification/queue?status=pending&limit=100").catch(() => ({ requests: [] })),
+            apiJson<{
+              flagged_posts?: any[];
+              flagged_comments?: any[];
+              flagged_theses?: any[];
+              message_reports?: any[];
+              content_reports?: any[];
+            }>("/moderation/queue").catch(() => null),
+          ]);
+          if (cancelled) return;
+          const modTotal = modRes
+            ? (modRes.flagged_posts?.length ?? 0) +
+              (modRes.flagged_comments?.length ?? 0) +
+              (modRes.flagged_theses?.length ?? 0) +
+              (modRes.message_reports?.length ?? 0) +
+              (modRes.content_reports?.length ?? 0)
+            : 0;
+          setBadgeCounts({
+            verifications: Array.isArray(verRes?.requests) ? verRes.requests.length : 0,
+            reports: 0,
+            moderation: modTotal,
+          });
+        }
+      } catch {
+        // Non-blocking badge refresh
+      }
+    };
+
+    void loadAdminBadges();
+    const unsubNotif = onNotification(() => {
+      void loadAdminBadges();
+    });
+    const poll = setInterval(() => {
+      void loadAdminBadges();
+    }, 15000);
+    return () => {
+      cancelled = true;
+      unsubNotif();
+      clearInterval(poll);
+    };
+  }, [canSeePanel, canSeeCampusTools, profile?.id, session?.access_token, pathname]);
+
   const governance: NavEntry[] = [
     ...(canSeeCampusTools
-      ? [{ label: "Overview", shortLabel: "Home", path: "/(admin)", icon: LayoutDashboard }]
+      ? [{ label: "Overview", shortLabel: "Home", path: "/(admin)", icon: LayoutDashboard, badgeCount: badgeCounts.verifications + badgeCounts.reports }]
       : []),
     ...(canSeeCampusTools
       ? [{ label: "Users", shortLabel: "Users", path: "/(admin)/users", icon: Users }]
       : []),
-    { label: "Verification", shortLabel: "Verify", path: "/(admin)/verification", icon: UserCheck },
+    { label: "Verification", shortLabel: "Verify", path: "/(admin)/verification", icon: UserCheck, badgeCount: badgeCounts.verifications },
     ...(canSeeCampusTools
       ? [
           {
@@ -313,12 +458,13 @@ export default function AdminLayout() {
             shortLabel: "Content",
             path: "/(admin)/content",
             icon: FileText,
+            badgeCount: badgeCounts.reports,
           },
         ]
       : []),
     { label: "Announcements", shortLabel: "Notices", path: "/(admin)/announcements", icon: Megaphone },
     ...(!canSeeCampusTools
-      ? [{ label: "Moderation", shortLabel: "Moderate", path: "/(moderation)", icon: ShieldCheck }]
+      ? [{ label: "Moderation", shortLabel: "Moderate", path: "/(moderation)", icon: ShieldCheck, badgeCount: badgeCounts.moderation }]
       : []),
   ];
 
@@ -552,6 +698,7 @@ export default function AdminLayout() {
               icon={item.icon}
               label={item.shortLabel ?? item.label}
               active={isActive(item.path)}
+              badgeCount={item.badgeCount}
               onPress={() => router.push(item.path as any)}
               colors={colors}
             />
@@ -653,6 +800,7 @@ export default function AdminLayout() {
                   label={item.label}
                   active={isActive(item.path)}
                   collapsed={contentCollapsed}
+                  badgeCount={item.badgeCount}
                   onPress={() => router.push(item.path as any)}
                   colors={colors}
                 />
@@ -677,6 +825,7 @@ export default function AdminLayout() {
                   label={item.label}
                   active={isActive(item.path)}
                   collapsed={contentCollapsed}
+                  badgeCount={item.badgeCount}
                   onPress={() => router.push(item.path as any)}
                   colors={colors}
                 />
@@ -712,18 +861,26 @@ export default function AdminLayout() {
                       borderColor: colors.navLine,
                       alignItems: "center",
                       justifyContent: "center",
+                      overflow: "hidden",
                     }}
                   >
-                    <Text
-                      style={{
-                        fontFamily: sansFamily,
-                        fontSize: 14,
-                        fontWeight: "700",
-                        color: colors.navTextActive,
-                      }}
-                    >
-                      {(profile.full_name?.[0] || profile.username?.[0] || "A").toUpperCase()}
-                    </Text>
+                    {profile.avatar_url ? (
+                      <AppImage
+                        source={{ uri: resolveFileUrl(profile.avatar_url) || profile.avatar_url }}
+                        style={{ width: 38, height: 38, borderRadius: 19 }}
+                      />
+                    ) : (
+                      <Text
+                        style={{
+                          fontFamily: sansFamily,
+                          fontSize: 14,
+                          fontWeight: "700",
+                          color: colors.navTextActive,
+                        }}
+                      >
+                        {(profile.full_name?.[0] || profile.username?.[0] || "A").toUpperCase()}
+                      </Text>
+                    )}
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text
@@ -768,18 +925,26 @@ export default function AdminLayout() {
                       borderColor: colors.navLine,
                       alignItems: "center",
                       justifyContent: "center",
+                      overflow: "hidden",
                     }}
                   >
-                    <Text
-                      style={{
-                        fontFamily: sansFamily,
-                        fontSize: 13,
-                        fontWeight: "700",
-                        color: colors.navTextActive,
-                      }}
-                    >
-                      {(profile.full_name?.[0] || profile.username?.[0] || "A").toUpperCase()}
-                    </Text>
+                    {profile.avatar_url ? (
+                      <AppImage
+                        source={{ uri: resolveFileUrl(profile.avatar_url) || profile.avatar_url }}
+                        style={{ width: 34, height: 34, borderRadius: 17 }}
+                      />
+                    ) : (
+                      <Text
+                        style={{
+                          fontFamily: sansFamily,
+                          fontSize: 13,
+                          fontWeight: "700",
+                          color: colors.navTextActive,
+                        }}
+                      >
+                        {(profile.full_name?.[0] || profile.username?.[0] || "A").toUpperCase()}
+                      </Text>
+                    )}
                   </View>
                 </View>
               )}

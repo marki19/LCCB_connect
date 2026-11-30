@@ -421,7 +421,12 @@ export async function uploadToStorage(
     const res = await apiFetchMultipart(`/upload/${category}`, formData);
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
-      console.error("[upload] backend upload failed:", errData.error || res.status);
+      const msg = errData.error || `HTTP ${res.status}`;
+      if (res.status === 429) {
+        console.warn("[upload] rate limited:", msg);
+      } else {
+        console.error("[upload] backend upload failed:", msg);
+      }
       return null;
     }
 
