@@ -209,6 +209,7 @@ function verifyAccessToken(token) {
       user_metadata: decoded.user_metadata || {},
       app_metadata: decoded.app_metadata || {},
       aal: decoded.aal || "aal1",
+      session_exp: typeof decoded.session_exp === "number" ? decoded.session_exp : undefined,
       exp: decoded.exp,
     };
   } catch {

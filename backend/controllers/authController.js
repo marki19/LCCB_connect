@@ -423,7 +423,9 @@ async function mfaElevate(req, res, next) {
       return res.status(401).json({ error: "User not found" });
     }
 
-    // Revoke the pre-elevation refresh token if provided so it isn't orphaned
+    const elevatedSession = await nativeAuth.signTokens(profile, { aal: "aal2", sessionExp });
+
+    // Revoke the pre-elevation refresh token after minting succeeds so it isn't orphaned
     if (typeof req.body?.refresh_token === "string" && req.body.refresh_token) {
       const decodedOld = nativeAuth.verifyRefreshToken(req.body.refresh_token);
       if (decodedOld?.jti && decodedOld.sub === userId) {
@@ -432,7 +434,6 @@ async function mfaElevate(req, res, next) {
     }
 
     await mfaService.recordMfaChallenge({ userId, req, success: true });
-    const elevatedSession = await nativeAuth.signTokens(profile, { aal: "aal2", sessionExp });
     await accountService.enforceSessionCap(userId, { role: profile?.role }).catch(() => undefined);
     return sendTokens(res, elevatedSession);
   } catch (err) {
@@ -899,7 +900,15 @@ async function mfaEnrollVerify(req, res, next) {
       mfaChallenged: true,
     });
 
-    const elevatedSession = await nativeAuth.signTokens(req.profile || { id: userId, role: "admin" }, { aal: "aal2" });
+    const sessionExp = typeof req.user?.session_exp === "number" ? req.user.session_exp : null;
+    if (sessionExp && sessionExp <= Math.floor(Date.now() / 1000)) {
+      return res.status(401).json({ error: "Session expired, please log in again" });
+    }
+
+    const elevatedSession = await nativeAuth.signTokens(
+      req.profile || { id: userId, role: "admin" },
+      { aal: "aal2", sessionExp }
+    );
 
     // Audit
     await mfaService.recordMfaEnroll({ userId, req, factorId: factor.id });
