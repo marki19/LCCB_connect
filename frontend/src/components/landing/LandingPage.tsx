@@ -387,7 +387,7 @@ export default function LandingPage() {
             >
               <GraduationCap size={13} color={GOLD} strokeWidth={2.5} />
               <Text style={{ color: GOLD, fontSize: 11, fontWeight: "700", letterSpacing: 1.3 }}>
-                EST. 1919 · LA CONSOLACION COLLEGE BACOLOD
+                LA CONSOLACION COLLEGE BACOLOD
               </Text>
             </View>
 
@@ -562,7 +562,7 @@ export default function LandingPage() {
             }}
           >
             {[
-              { value: "1919", label: "Established" },
+              { value: "100%", label: "Campus verified" },
               { value: "3", label: "Academic Colleges" },
               { value: "100%", label: "Free for students" },
               { value: "PWA", label: "Installable on any device" },
@@ -1313,7 +1313,7 @@ export default function LandingPage() {
               LCCB <Text style={{ color: COBALT_BRIGHT }}>CONNECT</Text>
             </Text>
             <Text style={{ color: TEXT_MUTED, fontSize: 13, lineHeight: 20 }}>
-              The official academic network and digital thesis repository of La Consolacion College Bacolod. Established 1919.
+              The official academic network and digital thesis repository of La Consolacion College Bacolod.
             </Text>
           </View>
           {isDesktop && (

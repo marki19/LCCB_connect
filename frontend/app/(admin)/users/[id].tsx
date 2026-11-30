@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   ScrollView,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -16,6 +17,7 @@ import {
   FileText,
   Mail,
   MessageSquare,
+  Pencil,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -26,6 +28,7 @@ import {
   changeUserRole,
   forceSignOut,
   getAdminUser,
+  renameUser,
   suspendUser,
   unsuspendUser,
   type AdminDossier,
@@ -43,7 +46,7 @@ import ActionDialog from "../../../src/components/admin/ActionDialog";
 import { apiJson } from "../../../src/lib/api";
 import { resolveFileUrl } from "../../../src/lib/files";
 
-type DialogKind = "role" | "suspend" | "unsuspend" | "force" | "delete" | null;
+type DialogKind = "role" | "rename" | "suspend" | "unsuspend" | "force" | "delete" | null;
 
 function formatDate(value?: string | null, withTime = false) {
   if (!value) return "Not set";
@@ -123,6 +126,7 @@ export default function AdminUserDossierScreen() {
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [selectedRole, setSelectedRole] = useState("");
+  const [fullNameDraft, setFullNameDraft] = useState("");
   const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
   const [selectedDeptId, setSelectedDeptId] = useState("");
 
@@ -138,6 +142,7 @@ export default function AdminUserDossierScreen() {
       ]);
       setTarget(data);
       setSelectedRole(data.role || "");
+      setFullNameDraft(data.full_name || "");
       setSelectedDeptId(data.department_id || "");
       setDepartments(Array.isArray(depts) ? depts : []);
     } catch (e: any) {
@@ -170,7 +175,9 @@ export default function AdminUserDossierScreen() {
       showToast({ message, tone: "success" });
       await load();
     } catch (e: any) {
-      setError(e?.message || "The action failed.");
+      const msg = e?.message || "The action failed.";
+      setError(msg);
+      showToast({ message: msg, tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -187,6 +194,11 @@ export default function AdminUserDossierScreen() {
             input.reason
           ),
         "Role updated."
+      );
+    } else if (dialog === "rename") {
+      void run(
+        () => renameUser(target.id, fullNameDraft, input.reason),
+        "Full name updated."
       );
     } else if (dialog === "suspend") {
       let until: string | null;
@@ -222,6 +234,16 @@ export default function AdminUserDossierScreen() {
           selectedRole || target?.role || "unknown"
         }.`,
         confirmLabel: "Save role",
+        destructive: false,
+        showUntil: false,
+        confirmationPhrase: undefined,
+      };
+    }
+    if (dialog === "rename") {
+      return {
+        title: "Force name change",
+        description: `Update full name from "${target?.full_name || "Unset"}" to "${fullNameDraft.trim()}".`,
+        confirmLabel: "Save name",
         destructive: false,
         showUntil: false,
         confirmationPhrase: undefined,
@@ -604,6 +626,59 @@ export default function AdminUserDossierScreen() {
                   </TouchableOpacity>
                 ) : null}
               </View>
+
+              {canManageTarget ? (
+                <View style={{ marginTop: 20, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 20 }}>
+                  <Text style={{ marginBottom: 8, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8, color: colors.textTertiary }}>
+                    Full name (Admin override)
+                  </Text>
+                  <TextInput
+                    value={fullNameDraft}
+                    onChangeText={setFullNameDraft}
+                    placeholder="Enter legal full name"
+                    placeholderTextColor={colors.textTertiary}
+                    style={{
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.inputBg,
+                      paddingHorizontal: 14,
+                      paddingVertical: 10,
+                      fontSize: 14,
+                      color: colors.textPrimary,
+                    }}
+                  />
+                  <TouchableOpacity
+                    onPress={() => setDialog("rename")}
+                    disabled={
+                      busy ||
+                      fullNameDraft.trim().length < 2 ||
+                      fullNameDraft.trim() === (target.full_name || "").trim()
+                    }
+                    style={{
+                      marginTop: 10,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      alignSelf: "flex-start",
+                      borderRadius: 12,
+                      backgroundColor: colors.primary,
+                      paddingHorizontal: 16,
+                      paddingVertical: 10,
+                      opacity:
+                        busy ||
+                        fullNameDraft.trim().length < 2 ||
+                        fullNameDraft.trim() === (target.full_name || "").trim()
+                          ? 0.45
+                          : 1,
+                    }}
+                  >
+                    <Pencil size={15} color={colors.textOnPrimary} />
+                    <Text style={{ marginLeft: 8, fontSize: 13, fontWeight: "700", color: colors.textOnPrimary }}>
+                      Change name
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
 
               {canManageTarget && departments.length > 0 ? (
                 <View style={{ marginTop: 20, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 20 }}>

@@ -512,6 +512,18 @@ async function getOverview() {
 }
 
 
+const renameUser = async (id, fullName) => {
+  const { rows } = await db.query(
+    `UPDATE public.profiles
+        SET full_name = $2,
+            updated_at = NOW()
+      WHERE id = $1
+      RETURNING id, full_name`,
+    [id, fullName]
+  );
+  return rows[0] || null;
+};
+
 module.exports = {
   DEFAULT_LIMIT,
   MAX_LIMIT,
@@ -521,6 +533,7 @@ module.exports = {
   getUserDossier,
   setUserSuspension,
   clearUserSuspension,
+  renameUser,
   listContent,
   listAudit,
   getOverview,

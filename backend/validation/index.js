@@ -646,7 +646,7 @@ const createSnapSchema = z
 const createSnapCommentSchema = z
   .object({
     body: z.string().trim().min(1, "Comment cannot be empty").max(500),
-    parent_id: requiredUuid().optional(),
+    parent_id: requiredUuid().nullable().optional(),
   })
   .strict();
 
@@ -666,6 +666,13 @@ const reasonField = z.string().trim().min(3, "Give a reason of at least 3 charac
 
 const roleChangeSchema = z
   .object({ role: CanonicalRole, reason: reasonField })
+  .strict();
+
+const renameUserSchema = z
+  .object({
+    full_name: z.string().trim().min(2, "Full name must be at least 2 characters").max(200),
+    reason: reasonField,
+  })
   .strict();
 
 const suspendUserSchema = z
@@ -826,6 +833,7 @@ const validate = (schema) => (req, res, next) => {
   deleteDeviceTokenSchema,
   friendRequestSchema,
   roleChangeSchema,
+  renameUserSchema,
   suspendUserSchema,
   reasonBodySchema,
   announcementSchema,

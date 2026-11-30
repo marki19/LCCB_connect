@@ -184,7 +184,10 @@ export default function DatePickerField({
   const [selectedDay, setSelectedDay] = useState<number>(parts.day);
   const [selectedHour, setSelectedHour] = useState<number>(parts.hour);
   const [selectedMinute, setSelectedMinute] = useState<number>(parts.minute);
+  const [hourText, setHourText] = useState<string>(String(parts.hour).padStart(2, "0"));
+  const [minuteText, setMinuteText] = useState<string>(String(parts.minute).padStart(2, "0"));
   const [selectingYear, setSelectingYear] = useState(false);
+  const minuteInputRef = useRef<any>(null);
 
   const openCalendar = () => {
     if (!editable) return;
@@ -194,6 +197,8 @@ export default function DatePickerField({
     setSelectedDay(p.day);
     setSelectedHour(p.hour);
     setSelectedMinute(p.minute);
+    setHourText(String(p.hour).padStart(2, "0"));
+    setMinuteText(String(p.minute).padStart(2, "0"));
     setSelectingYear(false);
     setCalendarOpen(true);
   };
@@ -738,12 +743,24 @@ export default function DatePickerField({
 
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <TextInput
-                    value={String(selectedHour).padStart(2, "0")}
+                    value={hourText}
                     keyboardType="numeric"
-                    maxLength={2}
+                    placeholder="00"
+                    placeholderTextColor={colors.textMuted}
                     onChangeText={(t) => {
-                      const h = Math.min(23, Math.max(0, parseInt(t, 10) || 0));
+                      const digits = t.replace(/\D/g, "");
+                      const clean = digits.length > 2 ? digits.slice(-2) : digits;
+                      setHourText(clean);
+                      if (clean.length > 0) {
+                        const h = Math.min(23, Math.max(0, parseInt(clean, 10) || 0));
+                        setSelectedHour(h);
+                        commitDate(viewYear, viewMonth, selectedDay, h, selectedMinute);
+                      }
+                    }}
+                    onBlur={() => {
+                      const h = Math.min(23, Math.max(0, parseInt(hourText, 10) || 0));
                       setSelectedHour(h);
+                      setHourText(String(h).padStart(2, "0"));
                       commitDate(viewYear, viewMonth, selectedDay, h, selectedMinute);
                     }}
                     style={{
@@ -757,15 +774,29 @@ export default function DatePickerField({
                       color: colors.textPrimary,
                       fontWeight: "700",
                     }}
+                    accessibilityLabel="Hour (24h)"
                   />
                   <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textPrimary }}>:</Text>
                   <TextInput
-                    value={String(selectedMinute).padStart(2, "0")}
+                    ref={minuteInputRef}
+                    value={minuteText}
                     keyboardType="numeric"
-                    maxLength={2}
+                    placeholder="00"
+                    placeholderTextColor={colors.textMuted}
                     onChangeText={(t) => {
-                      const m = Math.min(59, Math.max(0, parseInt(t, 10) || 0));
+                      const digits = t.replace(/\D/g, "");
+                      const clean = digits.length > 2 ? digits.slice(-2) : digits;
+                      setMinuteText(clean);
+                      if (clean.length > 0) {
+                        const m = Math.min(59, Math.max(0, parseInt(clean, 10) || 0));
+                        setSelectedMinute(m);
+                        commitDate(viewYear, viewMonth, selectedDay, selectedHour, m);
+                      }
+                    }}
+                    onBlur={() => {
+                      const m = Math.min(59, Math.max(0, parseInt(minuteText, 10) || 0));
                       setSelectedMinute(m);
+                      setMinuteText(String(m).padStart(2, "0"));
                       commitDate(viewYear, viewMonth, selectedDay, selectedHour, m);
                     }}
                     style={{
@@ -779,6 +810,7 @@ export default function DatePickerField({
                       color: colors.textPrimary,
                       fontWeight: "700",
                     }}
+                    accessibilityLabel="Minute"
                   />
                 </View>
               </View>

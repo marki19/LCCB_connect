@@ -304,7 +304,7 @@ export default function SnapViewer({
 
         {/* Bottom Interactive Bar */}
         <View style={styles.bottomBar}>
-          <View style={styles.bottomLeft}>
+          <View style={[styles.bottomLeft, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
             {isMine ? (
               <View style={styles.viewsCounter}>
                 <Eye size={18} color="#FFFFFF" />
@@ -312,23 +312,22 @@ export default function SnapViewer({
                   {viewsCount} {viewsCount === 1 ? "view" : "views"}
                 </Text>
               </View>
-            ) : (
-              <Pressable
-                onPress={handleToggleReaction}
-                accessibilityRole="button"
-                accessibilityLabel={reacted ? "Unlike snap" : "Like snap"}
-                style={styles.reactionBtn}
-              >
-                <Heart
-                  size={26}
-                  color={reacted ? "#EF4444" : "#FFFFFF"}
-                  fill={reacted ? "#EF4444" : "transparent"}
-                />
-                {reactionsCount > 0 && (
-                  <Text style={styles.reactionCountText}>{reactionsCount}</Text>
-                )}
-              </Pressable>
-            )}
+            ) : null}
+            <Pressable
+              onPress={handleToggleReaction}
+              accessibilityRole="button"
+              accessibilityLabel={reacted ? "Unlike snap" : "Like snap"}
+              style={styles.reactionBtn}
+            >
+              <Heart
+                size={26}
+                color={reacted ? "#EF4444" : "#FFFFFF"}
+                fill={reacted ? "#EF4444" : "transparent"}
+              />
+              {reactionsCount > 0 && (
+                <Text style={styles.reactionCountText}>{reactionsCount}</Text>
+              )}
+            </Pressable>
           </View>
 
           <Pressable

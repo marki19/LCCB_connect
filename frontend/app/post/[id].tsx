@@ -35,6 +35,7 @@ import {
 } from "lucide-react-native";
 import Avatar from "../../src/components/Avatar";
 import { AppImage } from "../../src/components/AppImage";
+import { resolveFileUrl } from "../../src/lib/files";
 import type { Post } from "../../src/types";
 import { useAuth } from "../../src/contexts/AuthContext";
 import { useTheme } from "../../src/contexts/ThemeContext";
@@ -100,7 +101,7 @@ export default function PostDetailScreen() {
   const router = useRouter();
   const { profile } = useAuth();
   const { colors, isDark } = useTheme();
-  const { width } = useWindowDimensions();
+  const { width, height: windowHeight } = useWindowDimensions();
   const isDesktop = Platform.OS === "web" && width >= 1024;
   const isGuest = profile?.role === "guest";
 
@@ -424,7 +425,8 @@ export default function PostDetailScreen() {
 
   const typeConfig = getTypeConfig(post, colors);
   const mediaList = imageUrls.length > 0 ? imageUrls : imageUrl ? [imageUrl] : [];
-  const currentMedia = mediaList[activeMediaIndex] || mediaList[0];
+  const rawCurrentMedia = mediaList[activeMediaIndex] || mediaList[0];
+  const currentMedia = resolveFileUrl(rawCurrentMedia) || rawCurrentMedia;
 
   // ─── RIGHT SIDEBAR CONTENT (Author, content, comments, composer) ─────────
   const renderSidebar = (options?: { showCloseBtn?: boolean }) => (
@@ -1193,7 +1195,15 @@ export default function PostDetailScreen() {
     }
 
     return (
-      <View style={{ flex: 1, flexDirection: "row", backgroundColor: "#06090F", overflow: "hidden" }}>
+      <View
+        style={{
+          flex: 1,
+          height: Platform.OS === "web" ? ("100vh" as any) : windowHeight,
+          flexDirection: "row",
+          backgroundColor: "#06090F",
+          overflow: "hidden",
+        }}
+      >
         {/* Left Theatre Canvas (Full height dark background with centered media) */}
         <View
           style={{
@@ -1227,13 +1237,12 @@ export default function PostDetailScreen() {
           </Pressable>
 
           {/* Centered Media */}
-          <View style={{ width: "100%", height: "100%", justifyContent: "center", alignItems: "center" }}>
+          <View style={{ width: "100%", height: "100%", justifyContent: "center", alignItems: "center", padding: 24 }}>
             <AppImage
-              source={{ uri: currentMedia }}
+              source={currentMedia}
               style={{
-                width: "92%",
-                height: "90%",
-                maxHeight: "92%",
+                width: "100%",
+                height: Math.max(320, Math.round(windowHeight * 0.86)),
               }}
               contentFit="contain"
             />
