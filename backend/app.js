@@ -65,8 +65,8 @@ const parseLimit = (raw, fallback) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 const isDev = process.env.NODE_ENV !== "production";
-const API_RATE_LIMIT = parseLimit(process.env.RATE_LIMIT_MAX, isDev ? 1200 : 300);
-const WRITE_RATE_LIMIT = parseLimit(process.env.RATE_LIMIT_WRITE_MAX, isDev ? 300 : 30);
+const API_RATE_LIMIT = parseLimit(process.env.RATE_LIMIT_MAX, isDev ? 1200 : 1080);
+const WRITE_RATE_LIMIT = parseLimit(process.env.RATE_LIMIT_WRITE_MAX, 720);
 
 const RATE_LIMIT_MESSAGE = { error: "Too many requests, please try again later." };
 const apiLimiter = rateLimit({
