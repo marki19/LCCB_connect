@@ -35,6 +35,8 @@ import { useTheme } from "../../src/contexts/ThemeContext";
 import { focusRing, RADIUS, sansFamily, SPACE, type ThemeTokens } from "../../src/lib/tokens";
 import { canAccessAdminPanel, isAdminRole, isSuperAdminRole } from "../../src/lib/roles";
 import { setAdminAppPreview } from "../../src/lib/panelMode";
+import { isSessionAal2 } from "../../src/lib/auth";
+import AdminMfaGate from "../../src/components/admin/AdminMfaGate";
 import { CONSOLE_TEXT } from "../../src/components/admin/consoleTheme";
 
 const SIDEBAR_ANIMATION_MS = 220;
@@ -255,7 +257,7 @@ export default function AdminLayout() {
   const pathname = usePathname();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const { signOut, profile } = useAuth();
+  const { signOut, profile, session } = useAuth();
   const { colors, preference, cycleTheme } = useTheme();
   const isDesktop = Platform.OS === "web" && width >= 768;
   const canSeePanel = canAccessAdminPanel(profile?.role);
@@ -422,6 +424,13 @@ export default function AdminLayout() {
         </Pressable>
       </View>
     );
+  }
+
+  // Admin and superadmin endpoints require AAL2 elevation on the backend.
+  // Prompt inline for TOTP verification/enrollment instead of letting every
+  // console screen fail with "MFA elevation required to access admin console".
+  if (canSeeCampusTools && !isSessionAal2(session?.access_token)) {
+    return <AdminMfaGate />;
   }
 
   // Mobile layout: compact console header + role-scoped bottom tab bar.

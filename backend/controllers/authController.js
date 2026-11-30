@@ -344,6 +344,88 @@ async function login(req, res, next) {
 }
 
 /**
+ * Verifies a user's active TOTP factor against a 6-digit code and advances
+ * `last_used_step` for replay protection. Returns `{ ok: true }` or `{ status, error }`.
+ */
+async function verifyUserTotpCode(userId, code, req) {
+  const factors = await mfaService.listFactors(userId);
+  const verifiedFactor = factors.find(
+    (f) => f.type === "totp" && f.status === "verified"
+  );
+  if (!verifiedFactor) {
+    return { status: 400, error: "No verified MFA factor found for this account." };
+  }
+
+  let decryptedSecret;
+  try {
+    const encryptedSecret = JSON.parse(verifiedFactor.secret);
+    decryptedSecret = mfaService.decryptTotpSecret(encryptedSecret);
+  } catch (e) {
+    console.error(`[mfa][${req.id?.slice(0, 8) ?? "no-req"}] Failed to decrypt TOTP secret:`, e.message);
+    return { status: 500, error: "Factor configuration error" };
+  }
+
+  const { valid, currentStep, isReplay } = mfaService.verifyTotpTimingSafe(
+    decryptedSecret,
+    code,
+    verifiedFactor.last_used_step
+  );
+
+  if (!valid || isReplay) {
+    await mfaService.recordMfaChallenge({ userId, req, success: false });
+    return { status: 401, error: "Invalid code" };
+  }
+
+  try {
+    await db.query(`UPDATE public.mfa_factors SET last_used_step = $1 WHERE id = $2`, [
+      currentStep,
+      verifiedFactor.id,
+    ]);
+  } catch {
+    const supabase = getSupabaseAdmin();
+    await supabase
+      .from("mfa_factors")
+      .update({ last_used_step: currentStep })
+      .eq("id", verifiedFactor.id);
+  }
+
+  return { ok: true };
+}
+
+/**
+ * POST /api/auth/mfa/elevate
+ * Elevates an authenticated AAL1 session to AAL2 using a TOTP code.
+ */
+async function mfaElevate(req, res, next) {
+  try {
+    const userId = req.user?.id;
+    const code = String(req.body?.code || "").trim();
+    if (!userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    if (!/^\d{6}$/.test(code)) {
+      return res.status(400).json({ error: "A valid 6-digit code is required." });
+    }
+
+    const result = await verifyUserTotpCode(userId, code, req);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+
+    const profile = req.profile || (await userModel.getUserById(userId));
+    if (!profile) {
+      return res.status(401).json({ error: "User not found" });
+    }
+
+    await mfaService.recordMfaChallenge({ userId, req, success: true });
+    const elevatedSession = await nativeAuth.signTokens(profile, { aal: "aal2" });
+    return sendTokens(res, elevatedSession);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
  * POST /api/auth/mfa/challenge
  * Verifies a TOTP code during login and returns session tokens.
  * Public endpoint - requires the challenge_token from the first-factor login.
@@ -1252,12 +1334,27 @@ async function refreshSession(req, res, next) {
         return res.status(403).json({ error: "Account suspended" });
       }
 
+      // Enforce absolute 24h session cap for privileged roles (never extends past initial login)
+      const nowSec = Math.floor(Date.now() / 1000);
+      const sessionExp = typeof decoded?.session_exp === "number" ? decoded.session_exp : null;
+      if (sessionExp && sessionExp <= nowSec) {
+        await nativeAuth.revokeRefreshToken(decoded.jti).catch(() => {});
+        return res.status(401).json({ error: "Session expired, please log in again" });
+      }
+      if (nativeAuth.isPrivilegedRole(profile.role) && !sessionExp && tokenRow?.created_at) {
+        const ageSec = nowSec - Math.floor(new Date(tokenRow.created_at).getTime() / 1000);
+        if (ageSec >= nativeAuth.ADMIN_REFRESH_TTL_SEC) {
+          await nativeAuth.revokeRefreshToken(decoded.jti).catch(() => {});
+          return res.status(401).json({ error: "Session expired, please log in again" });
+        }
+      }
+
       // Maintain the authenticated AAL level of the rotating token; never auto-elevate
       const aal = decoded?.aal === "aal2" ? "aal2" : "aal1";
 
       // Rotate: revoke the used refresh token and mint fresh tokens
       await nativeAuth.revokeRefreshToken(decoded.jti).catch(() => {});
-      const session = await nativeAuth.signTokens(profile, { aal });
+      const session = await nativeAuth.signTokens(profile, { aal, sessionExp });
       const account_kind = isSchoolAccount(profile?.email || decoded?.email) ? "school" : "outsider";
       return sendTokens(res, session, 200, { user: profile, account_kind });
     }
@@ -1279,6 +1376,7 @@ module.exports = {
   mfaEnroll,
   mfaEnrollVerify,
   mfaChallenge,
+  mfaElevate,
   mfaUnenroll,
   mfaList,
   // Session endpoints
