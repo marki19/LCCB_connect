@@ -8,6 +8,7 @@ const { normalizeRole } = require("../utils/roles");
  */
 const ACTIONS = Object.freeze({
   USER_ROLE_CHANGE: "user.role_change",
+  USER_RENAME: "user.rename",
   USER_SUSPEND: "user.suspend",
   USER_UNSUSPEND: "user.unsuspend",
   USER_FORCE_SIGNOUT: "user.force_signout",

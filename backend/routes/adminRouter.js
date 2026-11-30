@@ -5,6 +5,7 @@ const auth = require("../middleware/auth");
 const {
   validate,
   roleChangeSchema,
+  renameUserSchema,
   suspendUserSchema,
   reasonBodySchema,
 } = require("../validation");
@@ -19,6 +20,11 @@ router.patch(
   "/users/:id/role",
   validate(roleChangeSchema),
   adminController.changeRole
+);
+router.patch(
+  "/users/:id/name",
+  validate(renameUserSchema),
+  adminController.renameUser
 );
 router.post(
   "/users/:id/suspend",
