@@ -31,6 +31,14 @@ interface ThemeContextValue {
   isDark: boolean;
   colors: ThemeTokens;
   accentColor: string;
+  /**
+   * Increments once per explicit theme change made from the UI (toggle, cycle,
+   * Appearance picker). It never moves when the saved preference is restored on
+   * startup or when the OS changes scheme, which is exactly what presentation
+   * code needs: something that says "the user just asked for this" so it can
+   * animate the switch without flashing on a cold launch.
+   */
+  themeRevision: number;
   setColorScheme: (preference: ColorSchemePreference) => Promise<void>;
   toggleTheme: () => Promise<void>;
   /** Cycle through Light → Dark → System */
@@ -60,6 +68,7 @@ const ThemeContext = createContext<ThemeContextValue>({
   isDark: false,
   colors: LIGHT_TOKENS,
   accentColor: "#0E3C9C",
+  themeRevision: 0,
   setColorScheme: async () => {},
   toggleTheme: async () => {},
   cycleTheme: async () => {},
@@ -74,6 +83,7 @@ const ThemeContext = createContext<ThemeContextValue>({
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme(); // 'light' | 'dark' | null | undefined
   const [preference, setPreference] = useState<ColorSchemePreference>(DEFAULT_COLOR_SCHEME);
+  const [themeRevision, setThemeRevision] = useState(0);
   const [accentPreference, setAccent] = useState<AccentColorPreference>(DEFAULT_ACCENT_COLOR);
   const [customAccentHex, setCustomAccentHex] = useState<string | null>(null);
 
@@ -149,6 +159,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // the tap, independent of how slow the storage write is.
     userInteractedRef.current = true;
     setPreference(newPref);
+    setThemeRevision((revision) => revision + 1);
     try {
       // Keep the schema marker ahead of the value so a partial write cannot
       // make the next launch wipe the preference the user just chose.
@@ -275,6 +286,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         isDark,
         colors,
         accentColor: accentColorHex,
+        themeRevision,
         setColorScheme,
         toggleTheme,
         cycleTheme,

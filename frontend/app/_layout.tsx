@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from "../src/contexts/AuthContext";
 import { NotificationsProvider } from "../src/contexts/NotificationsContext";
 import { PresenceProvider } from "../src/contexts/PresenceContext";
 import { ThemeProvider, useTheme } from "../src/contexts/ThemeContext";
+import ThemeTransition from "../src/components/ThemeTransition";
 import { FloatingChatProvider } from "../src/contexts/FloatingChatContext";
 import { SettingsSidebarProvider } from "../src/contexts/SettingsSidebarContext";
 import { FeedFilterProvider } from "../src/contexts/FeedFilterContext";
@@ -260,6 +261,9 @@ export default function RootLayout() {
             </PresenceProvider>
           </NotificationsProvider>
         </AuthProvider>
+        {/* App-wide presentation layer: plays the light/dark switch. Kept last
+            so any overlay it does render lands on top of the whole tree. */}
+        <ThemeTransition />
       </ThemeProvider>
     </SafeAreaProvider>
   );
