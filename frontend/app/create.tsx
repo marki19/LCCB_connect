@@ -188,6 +188,12 @@ export default function CreatePostModal() {
   const [title, setTitle] = useState(isEditing ? editTitle ?? "" : "");
   const [technologies, setTechnologies] = useState(isEditing ? editTech ?? "" : "");
   const [githubUrl, setGithubUrl] = useState(isEditing ? editUrl ?? "" : "");
+  const [attachedLinks, setAttachedLinks] = useState<string[]>(() => {
+    const initial: string[] = [];
+    if (isEditing && editUrl) initial.push(editUrl);
+    if (isEditing && editLiveUrl && editLiveUrl !== editUrl) initial.push(editLiveUrl);
+    return initial.slice(0, 5);
+  });
   const [allowReposts, setAllowReposts] = useState(true);
   const [imageUris, setImageUris] = useState<string[]>(() => {
     if (editImages) {
@@ -428,6 +434,8 @@ export default function CreatePostModal() {
         name: string;
         mime: string;
         size?: number | null;
+        preview_keys?: string[];
+        page_count?: number | null;
       }[] = [];
       for (const doc of docList) {
         if (doc.key) {
@@ -456,6 +464,8 @@ export default function CreatePostModal() {
             name: doc.name,
             mime: doc.mime,
             size: doc.size,
+            preview_keys: res.preview_keys,
+            page_count: res.page_count,
           });
         }
       }
@@ -471,19 +481,32 @@ export default function CreatePostModal() {
           file_name: doc.name,
           mime_type: normalizeMimeType(doc.name, doc.mime),
           size_bytes: doc.size ?? null,
+          ...(Array.isArray(doc.preview_keys) ? { preview_keys: doc.preview_keys } : {}),
+          ...(doc.page_count !== undefined ? { page_count: doc.page_count } : {}),
         })),
       ];
 
       const detectedInContent = extractFirstUrl(trimmedContent);
-      const rawUrl = githubUrl.trim() || (!previewDismissed ? detectedInContent : null);
+      const normalizedAttached = attachedLinks
+        .map((u) => normalizeWebsiteUrl(u))
+        .filter((u): u is string => Boolean(u))
+        .slice(0, 5);
+      const rawUrl = normalizedAttached[0] || githubUrl.trim() || (!previewDismissed ? detectedInContent : null);
       const normalizedUrl = rawUrl ? normalizeWebsiteUrl(rawUrl) : null;
-      let finalPreviewMetadata = previewDismissed ? null : previewData;
+      let finalPreviewMetadata: any = previewDismissed ? null : previewData;
       if (normalizedUrl && !finalPreviewMetadata && !previewDismissed) {
         try {
           finalPreviewMetadata = await fetchLinkPreview(normalizedUrl);
         } catch {
           // Non-blocking
         }
+      }
+      if (normalizedAttached.length > 0) {
+        finalPreviewMetadata = {
+          ...(finalPreviewMetadata || { url: normalizedAttached[0] }),
+          url: finalPreviewMetadata?.url || normalizedAttached[0],
+          links: normalizedAttached,
+        };
       }
       const effectivePostType =
         postKind === "repository"
@@ -508,14 +531,14 @@ export default function CreatePostModal() {
             postKind === "repository" && (repositoryType === "capstone" || repositoryType === "thesis")
               ? repositoryCategory
               : null,
-          live_url: postKind === "repository" && repositoryType === "project" ? (liveUrl.trim() || null) : null,
+          live_url: normalizedAttached[1] || (postKind === "repository" && repositoryType === "project" ? (liveUrl.trim() || null) : null),
           attachments: attachmentsPayload,
           mention_ids: mentionIds,
           content: trimmedContent || undefined,
           type: effectivePostType,
           title: resolvedTitle,
           technologies: techArray,
-          github_url: postKind === "repository" && githubUrl.trim() ? githubUrl.trim() : normalizedUrl,
+          github_url: normalizedAttached[0] || (postKind === "repository" && githubUrl.trim() ? githubUrl.trim() : normalizedUrl),
           preview_metadata: finalPreviewMetadata || null,
           allow_reposts: allowReposts,
           image_url: finalImageKey,
@@ -533,14 +556,14 @@ export default function CreatePostModal() {
               postKind === "repository" && (repositoryType === "capstone" || repositoryType === "thesis")
                 ? repositoryCategory
                 : null,
-            live_url: postKind === "repository" && repositoryType === "project" ? (liveUrl.trim() || null) : null,
+            live_url: normalizedAttached[1] || (postKind === "repository" && repositoryType === "project" ? (liveUrl.trim() || null) : null),
             attachments: attachmentsPayload,
             mention_ids: mentionIds,
             content: trimmedContent || null,
             type: effectivePostType,
             title: resolvedTitle,
             technologies: techArray,
-            github_url: postKind === "repository" && githubUrl.trim() ? githubUrl.trim() : normalizedUrl,
+            github_url: normalizedAttached[0] || (postKind === "repository" && githubUrl.trim() ? githubUrl.trim() : normalizedUrl),
             image_url: finalImageKey,
             image_urls: finalImageKeys,
             preview_metadata: finalPreviewMetadata || null,
@@ -579,7 +602,10 @@ export default function CreatePostModal() {
             }
             return;
           }
-          throw new Error(errMsg);
+          const postErr: any = new Error(errMsg);
+          postErr.code = errData.code;
+          postErr.rejected_users = errData.rejected_users;
+          throw postErr;
         }
       }
 
@@ -589,6 +615,17 @@ export default function CreatePostModal() {
       });
       safeBack("/(tabs)");
     } catch (err: any) {
+      if (err?.code === "mention_not_allowed") {
+        const rejectedList = err.rejected_users || err.data?.rejected_users || [];
+        const names = rejectedList.map((u: any) => `@${u.username}`).filter(Boolean).join(", ");
+        setNotice({
+          title: "Can't mention everyone",
+          message: names
+            ? `${names} can't be mentioned on a public post. Change visibility to Department or Friends, or remove the mention.`
+            : "One or more mentioned users can't be mentioned on a public post. Change visibility to Department or Friends, or remove the mention.",
+        });
+        return;
+      }
       setNotice({
         title: "Could not publish",
         message: err.message || "Failed to publish post",
@@ -782,6 +819,7 @@ export default function CreatePostModal() {
               technologies,
               githubUrl,
               liveUrl,
+              attachedLinks,
               category: repositoryCategory,
             }}
             onChange={(fields) => {
@@ -789,6 +827,7 @@ export default function CreatePostModal() {
               if (fields.technologies !== undefined) setTechnologies(fields.technologies);
               if (fields.githubUrl !== undefined) setGithubUrl(fields.githubUrl);
               if (fields.liveUrl !== undefined) setLiveUrl(fields.liveUrl);
+              if (fields.attachedLinks !== undefined) setAttachedLinks(fields.attachedLinks);
               if (fields.category !== undefined) setRepositoryCategory(fields.category);
             }}
             onTypeChange={(t) => setRepositoryType(t)}
@@ -804,6 +843,7 @@ export default function CreatePostModal() {
           onChangeText={handleContentChange}
           onMentionsChange={setMentions}
           knownMentions={mentions}
+          visibility={visibility}
           style={{
             minHeight: 120,
             fontSize: content.length > 80 ? 16 : 18,
@@ -1211,7 +1251,7 @@ const styles = StyleSheet.create({
   },
   desktopModalCard: {
     width: "100%",
-    maxWidth: 520,
+    maxWidth: 720,
     maxHeight: "90vh" as any,
     borderRadius: 16,
     borderWidth: 1,

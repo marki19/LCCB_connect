@@ -1,19 +1,10 @@
-import React, { useState, useCallback } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  TextInput,
-  StyleSheet,
-  Platform,
-} from "react-native";
-import { Plus, Trash2, X } from "lucide-react-native";
-import Modal from "../ui/Modal";
-import Button from "../ui/Button";
+import React, { useState } from "react";
+import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
+import { Plus } from "lucide-react-native";
 import { useTheme } from "../../contexts/ThemeContext";
-import { useToast } from "../../contexts/ToastContext";
-import { updateNote, deleteNote } from "../../lib/api";
+import { useAuth } from "../../contexts/AuthContext";
 import { RADIUS, SPACE } from "../../lib/tokens";
+import NoteComposer from "./NoteComposer";
 
 interface NoteBubbleProps {
   note?: string | null;
@@ -30,16 +21,10 @@ export default function NoteBubble({
   variant = "large",
 }: NoteBubbleProps) {
   const { colors } = useTheme();
-  const { showToast } = useToast();
+  const { profile } = useAuth();
   const [modalOpen, setModalOpen] = useState(false);
-  const [noteInput, setNoteInput] = useState(note || "");
-  const [saving, setSaving] = useState(false);
 
   const hasNote = Boolean(note && note.trim().length > 0);
-
-  const handleCloseModal = useCallback(() => {
-    if (!saving) setModalOpen(false);
-  }, [saving]);
 
   // If not owner and has no note, don't render anything
   if (!isSelf && !hasNote) {
@@ -48,46 +33,7 @@ export default function NoteBubble({
 
   const handleOpenModal = () => {
     if (!isSelf) return;
-    setNoteInput(note || "");
     setModalOpen(true);
-  };
-
-  const handleSaveNote = async () => {
-    const clean = noteInput.trim();
-    if (!clean && !hasNote) return;
-    setSaving(true);
-    try {
-      if (clean.length === 0) {
-        await deleteNote();
-        onNoteUpdated?.(null);
-        setNoteInput("");
-        showToast({ message: "Note removed", tone: "info" });
-      } else {
-        await updateNote(clean);
-        onNoteUpdated?.(clean);
-        showToast({ message: "Note shared!", tone: "success" });
-      }
-      setModalOpen(false);
-    } catch (err: any) {
-      showToast({ message: err?.message || "Failed to update note", tone: "error" });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDeleteNote = async () => {
-    setSaving(true);
-    try {
-      await deleteNote();
-      onNoteUpdated?.(null);
-      setNoteInput("");
-      showToast({ message: "Note deleted", tone: "info" });
-      setModalOpen(false);
-    } catch (err: any) {
-      showToast({ message: err?.message || "Failed to delete note", tone: "error" });
-    } finally {
-      setSaving(false);
-    }
   };
 
   const isCompact = variant === "compact";
@@ -150,95 +96,16 @@ export default function NoteBubble({
         />
       </Pressable>
 
-      {/* Note Editor Modal */}
+      {/* Shared Note Composer Modal */}
       {isSelf && (
-        <Modal visible={modalOpen} onClose={handleCloseModal} maxWidth={420} sheetOnMobile={false}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.ink }]}>
-                {hasNote ? "Edit Note" : "Share a Thought"}
-              </Text>
-              <Pressable
-                onPress={handleCloseModal}
-                disabled={saving}
-                style={({ pressed, hovered }: any) => [
-                  styles.closeBtn,
-                  {
-                    backgroundColor: colors.surfaceSunken,
-                    opacity: pressed ? 0.7 : hovered ? 0.9 : 1,
-                  },
-                ]}
-              >
-                <X size={16} color={colors.ink} />
-              </Pressable>
-            </View>
-
-            <Text style={[styles.modalSubtitle, { color: colors.inkSoft }]}>
-              Notes appear as a speech bubble above your avatar across your profile and messages.
-            </Text>
-
-            <View style={[styles.inputContainer, { borderColor: colors.border, backgroundColor: colors.surfaceSunken }]}>
-              <TextInput
-                value={noteInput}
-                onChangeText={setNoteInput}
-                placeholder="Share a thought..."
-                placeholderTextColor={colors.inkFaint}
-                maxLength={60}
-                autoFocus
-                returnKeyType="send"
-                onSubmitEditing={handleSaveNote}
-                style={[
-                  styles.textInput,
-                  {
-                    color: colors.ink,
-                    outlineStyle: "none" as any,
-                  },
-                ]}
-              />
-              <Text style={[styles.charCount, { color: colors.inkFaint }]}>
-                {noteInput.length}/60
-              </Text>
-            </View>
-
-            <View style={styles.modalActions}>
-              {hasNote && (
-                <Pressable
-                  onPress={handleDeleteNote}
-                  disabled={saving}
-                  style={({ pressed, hovered }: any) => [
-                    styles.deleteBtn,
-                    {
-                      borderColor: colors.destructive + "40",
-                      backgroundColor: colors.destructive + "12",
-                      opacity: pressed ? 0.7 : hovered ? 0.9 : 1,
-                    },
-                  ]}
-                >
-                  <Trash2 size={15} color={colors.destructive} />
-                  <Text style={[styles.deleteBtnText, { color: colors.destructive }]}>
-                    Clear
-                  </Text>
-                </Pressable>
-              )}
-
-              <View style={{ flex: 1 }} />
-
-              <Button
-                label="Cancel"
-                variant="ghost"
-                onPress={handleCloseModal}
-                disabled={saving}
-              />
-              <Button
-                label={saving ? "Saving..." : "Share"}
-                variant="primary"
-                loading={saving}
-                onPress={handleSaveNote}
-                disabled={saving || (!hasNote && noteInput.trim().length === 0)}
-              />
-            </View>
-          </View>
-        </Modal>
+        <NoteComposer
+          visible={modalOpen}
+          initialNote={note}
+          initialVisibility={profile?.note_visibility}
+          initialAudience={profile?.note_audience}
+          onClose={() => setModalOpen(false)}
+          onSaved={(newNote) => onNoteUpdated?.(newNote)}
+        />
       )}
     </>
   );

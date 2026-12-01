@@ -21,7 +21,6 @@ import {
   isAdminRole,
   isModeratorRole,
   isSuspendedProfile,
-  isSchoolEmail,
 } from "../src/lib/roles";
 import {
   isAdminAppPreview,
@@ -150,15 +149,14 @@ function RouteGuard() {
           profile.verification_status === "pending"
         ) {
           router.replace("/pending-review" as any);
-        } else if (
-          (profile?.role === "guest" && profile.verification_status === "unverified") ||
-          (profile?.role === "user" &&
-            (profile.account_kind === "outsider" || (profile.email && !isSchoolEmail(profile.email))))
-        ) {
+        } else if (profile?.role === "guest" && profile.verification_status === "unverified") {
+          // A visitor who never finished the declaration has nothing to show.
           router.replace("/guest-declaration" as any);
         } else if (
           // A new account starts at 'user' and has to say what it is before the
-          // feed makes sense for it. Unverified students are the legacy case.
+          // feed makes sense for it. That includes non-school accounts: alumni
+          // sign up with a personal mailbox, so the role picker — not a forced
+          // guest declaration — is what decides their path.
           profile?.role == null ||
           profile.role === "user" ||
           (profile.role === "student" && profile.verification_status !== "verified")

@@ -17,6 +17,7 @@ const ROLES = {
   DEPARTMENT_ADMIN: "departmentAdmin",
   FACULTY: "faculty",
   STUDENT: "student",
+  ALUMNI: "alumni",
   USER: "user",
   GUEST: "guest",
 };
@@ -41,6 +42,7 @@ const ALL_ROLES = [
   "guest",
   "user",
   "student",
+  "alumni",
   "faculty",
   "departmentAdmin",
   "department_admin",
@@ -53,8 +55,11 @@ const ALL_ROLES = [
  * The roles a brand-new account may choose during onboarding, in the order the
  * picker shows them. `admin` and `superadmin` are absent on purpose: they are
  * never self-selectable, and are only granted directly via Supabase / DB.
+ *
+ * `alumni` is selectable because a graduate signs up with a personal mailbox and
+ * verifies against their last student record rather than a school address.
  */
-const SELECTABLE_ROLES = ["student", "faculty", "departmentAdmin"];
+const SELECTABLE_ROLES = ["student", "alumni", "faculty", "departmentAdmin"];
 const DECLARATION_ROLES = ["guest"];
 
 module.exports = {

@@ -22,7 +22,13 @@ import {
 import { elevation, RADIUS, SPACE } from "../../src/lib/tokens";
 import { useState, useEffect } from "react";
 import { apiJson } from "../../src/lib/api";
-import { onMessage, onConversation, onUnreadRefresh, emitUnreadRefresh } from "../../src/lib/realtime";
+import { onMessage, onConversation, onUnreadRefresh, emitUnreadRefresh, emitHomeRefresh } from "../../src/lib/realtime";
+import {
+  HomeNavIcon,
+  ThesisNavIcon,
+  ProjectsNavIcon,
+  DiscussionsNavIcon,
+} from "../../src/components/icons/NavIcons";
 
 type TabItem = {
   name: string;
@@ -31,10 +37,10 @@ type TabItem = {
 };
 
 const TAB_ITEMS: readonly TabItem[] = [
-  { name: "capstones", label: "Projects", Icon: FolderGit2 },
-  { name: "repositories", label: "Repositories", Icon: BookOpen },
-  { name: "index", label: "Home", Icon: Home },
-  { name: "messages", label: "Chats", Icon: MessageCircle },
+  { name: "capstones", label: "Projects", Icon: ProjectsNavIcon },
+  { name: "repositories", label: "Repositories", Icon: ThesisNavIcon },
+  { name: "index", label: "Home", Icon: HomeNavIcon },
+  { name: "messages", label: "Chats", Icon: DiscussionsNavIcon },
   { name: "notifications", label: "Notifications", Icon: Bell },
 ] as const;
 
@@ -136,6 +142,9 @@ function MobileTabBar({
   }, [isGuest, profile?.id]);
 
   const navigate = (name: string, focused: boolean) => {
+    if (name === "index") {
+      emitHomeRefresh();
+    }
     const route = state.routes.find((r: any) => r.name === name);
     if (!route || focused) return;
     const event = emitter.emit({

@@ -173,9 +173,47 @@ export default function DesktopLayout({
     );
   }
 
+  const centerColumnRef = useRef<any>(null);
+
+  const handleDesktopWheel = (e: any) => {
+    if (Platform.OS !== "web" || !centerColumnRef.current) return;
+    let node: any = e?.target;
+    const centerNode: any = centerColumnRef.current;
+
+    // If the wheel event started inside an already-scrollable element, let it scroll naturally
+    while (node && node !== e.currentTarget) {
+      if (node.nodeType === 1) {
+        const style = typeof window !== "undefined" ? window.getComputedStyle(node) : null;
+        const overflowY = style?.overflowY;
+        const canScroll =
+          (overflowY === "auto" || overflowY === "scroll") &&
+          node.scrollHeight > node.clientHeight + 2;
+        if (canScroll) return;
+      }
+      node = node.parentNode;
+    }
+
+    // Otherwise forward wheel scroll to the main scrollable container inside centerColumn
+    const scrollables = centerNode.querySelectorAll?.("*") || [];
+    for (let i = 0; i < scrollables.length; i++) {
+      const el = scrollables[i];
+      const st = typeof window !== "undefined" ? window.getComputedStyle(el) : null;
+      if (
+        (st?.overflowY === "auto" || st?.overflowY === "scroll") &&
+        el.scrollHeight > el.clientHeight + 2
+      ) {
+        el.scrollBy({ top: e.deltaY });
+        break;
+      }
+    }
+  };
+
   // Desktop: render three-column layout (or full-width messenger layout)
   return (
-    <SafeAreaView style={[styles.desktopContainer, { backgroundColor: colors.surfacePage }]}>
+    <SafeAreaView
+      style={[styles.desktopContainer, { backgroundColor: colors.surfacePage }]}
+      {...(Platform.OS === "web" ? ({ onWheel: handleDesktopWheel } as any) : {})}
+    >
       {/* DESKTOP TOP BAR */}
       <DesktopTopBar unreadCount={unreadCount} />
 
@@ -188,6 +226,7 @@ export default function DesktopLayout({
 
       {/* CENTER COLUMN */}
       <View
+        ref={centerColumnRef}
         style={[
           styles.centerColumn,
           isMessages && {

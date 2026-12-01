@@ -3,6 +3,7 @@ export interface MentionToken {
   user_id?: string;
   id?: string;
   full_name?: string;
+  is_friend?: boolean;
 }
 
 export interface MentionSegment {

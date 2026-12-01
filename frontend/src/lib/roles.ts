@@ -8,6 +8,7 @@ export type CanonicalRole =
   | "guest"
   | "user"
   | "student"
+  | "alumni"
   | "faculty"
   | "departmentAdmin"
   | "admin"
@@ -17,6 +18,7 @@ const RANK: Record<CanonicalRole, number> = {
   guest: 0,
   user: 0,
   student: 0,
+  alumni: 0,
   faculty: 1,
   departmentAdmin: 2,
   admin: 3,
@@ -27,6 +29,7 @@ const CANONICAL: Record<string, CanonicalRole> = {
   guest: "guest",
   user: "user",
   student: "student",
+  alumni: "alumni",
   faculty: "faculty",
   departmentadmin: "departmentAdmin",
   admin: "admin",

@@ -10,11 +10,11 @@
 const crypto = require("crypto");
 const path = require("path");
 
-const CATEGORIES = ["avatars", "posts", "theses", "documents", "videos", "snaps", "covers"];
+const CATEGORIES = ["avatars", "posts", "theses", "documents", "videos", "snaps", "covers", "previews"];
 
 /**
  * Categories whose contents are safe for anonymous visitors: profile pictures,
- * post images, video attachments, and cover photos.
+ * post images, video attachments, cover photos, and low-DPI/blurred PDF previews.
  *
  * Snap media is deliberately absent. A snap expires after 24 hours and is
  * audience-scoped (public / friends / department / private), so serving its
@@ -22,7 +22,7 @@ const CATEGORIES = ["avatars", "posts", "theses", "documents", "videos", "snaps"
  * promises. Snaps are resolved through the visibility-checked file route
  * instead.
  */
-const PUBLIC_CATEGORIES = ["avatars", "posts", "videos", "covers"];
+const PUBLIC_CATEGORIES = ["avatars", "posts", "videos", "covers", "previews"];
 
 const PRIVATE_CATEGORIES = CATEGORIES.filter((c) => !PUBLIC_CATEGORIES.includes(c));
 
@@ -37,6 +37,9 @@ const EXTENSION_MIME = {
   ".doc": "application/msword",
   ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   ".ppt": "application/vnd.ms-powerpoint",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".xls": "application/vnd.ms-excel",
+  ".csv": "text/csv",
   ".mp4": "video/mp4",
   ".webm": "video/webm",
 };
@@ -59,13 +62,16 @@ const CATEGORY_RULES = {
   },
   documents: {
     maxBytes: 25 * 1024 * 1024, // 25 MB
-    allowedExtensions: [".pdf", ".docx", ".doc", ".pptx", ".ppt"],
+    allowedExtensions: [".pdf", ".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".csv"],
     allowedMimes: [
       "application/pdf",
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "application/msword",
       "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       "application/vnd.ms-powerpoint",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "application/vnd.ms-excel",
+      "text/csv",
     ],
   },
   videos: {
@@ -89,10 +95,15 @@ const CATEGORY_RULES = {
     allowedExtensions: [".jpg", ".jpeg", ".png", ".webp"],
     allowedMimes: ["image/jpeg", "image/png", "image/webp"],
   },
+  previews: {
+    maxBytes: 2 * 1024 * 1024, // 2 MB per preview image
+    allowedExtensions: [".webp", ".png", ".jpg", ".jpeg"],
+    allowedMimes: ["image/webp", "image/png", "image/jpeg"],
+  },
 };
 
 /** A `category/filename` key as stored in PostgreSQL. */
-const KEY_PATTERN = /^([a-z]+)\/([0-9a-f]{16,64}\.[a-z0-9]+)$/i;
+const KEY_PATTERN = /^([a-z]+)\/([0-9a-f]{16,64}(?:-p\d+)?\.[a-z0-9]+)$/i;
 
 class UploadRejectedError extends Error {
   constructor(message) {
@@ -141,6 +152,7 @@ function verifyMagicBytes(buffer, extension) {
       return buffer.subarray(0, 5).toString("ascii") === "%PDF-";
     case ".docx":
     case ".pptx":
+    case ".xlsx":
       // Office Open XML is a zip container starting with PK\x03\x04
       return (
         buffer[0] === 0x50 &&
@@ -150,6 +162,7 @@ function verifyMagicBytes(buffer, extension) {
       );
     case ".doc":
     case ".ppt":
+    case ".xls":
       // Legacy Microsoft Compound File Binary Format (OLE CFBF)
       // D0 CF 11 E0 A1 B1 1A E1
       return (
@@ -163,6 +176,9 @@ function verifyMagicBytes(buffer, extension) {
         buffer[6] === 0x1a &&
         buffer[7] === 0xe1
       );
+    case ".csv":
+      // CSV is plain UTF-8/ASCII text without null bytes
+      return !buffer.subarray(0, 512).includes(0x00);
     case ".mp4":
       return (
         buffer.length >= 8 && buffer.subarray(4, 8).toString("ascii") === "ftyp"

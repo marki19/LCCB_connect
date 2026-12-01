@@ -55,6 +55,7 @@ type Notice = { title: string; message: string };
  * `admin` and `superadmin` are never self-selectable; they are granted via Supabase. */
 const ROLE_CHOICES: { role: SelectableRole; title: string; blurb: string }[] = [
   { role: "student", title: "Student", blurb: "Enrolled in a course at LCCB." },
+  { role: "alumni", title: "Alumni", blurb: "Graduated from LCCB. Verify with your last student ID." },
   { role: "faculty", title: "Faculty", blurb: "Teaching staff of a department." },
   { role: "departmentAdmin", title: "Department admin", blurb: "Runs a department and reviews its requests." },
 ];
@@ -129,17 +130,10 @@ export default function OnboardingScreen() {
     if (profile) {
       if (profile.role === "guest" && profile.verification_status === "pending") {
         router.replace("/pending-review" as any);
-        return;
       }
-      const isOutsider =
-        profile.account_kind === "outsider" ||
-        (profile.email &&
-          !profile.email.endsWith("@lccbonline.edu.ph") &&
-          !profile.email.endsWith("@lccb.edu.ph"));
-      if (profile.role === "user" && isOutsider && !profile.guest_declared_at) {
-        router.replace("/guest-declaration" as any);
-        return;
-      }
+      // Outsiders are no longer pushed straight into the guest declaration:
+      // an alumnus signs up with a personal mailbox, and the role picker is the
+      // only place they can say so. "Visitor" there leads to the declaration.
     }
   }, [profile, router]);
 
@@ -499,8 +493,8 @@ export default function OnboardingScreen() {
         {/* Step pagination */}
         <View style={{ marginTop: SPACE.x6, gap: SPACE.x3 }}>
           {[
-            { step: 1, title: "Select role", subtitle: roleInfo?.title || "Student, faculty, or dept. admin" },
-            { step: 2, title: "Identity details", subtitle: "School ID, department & info" },
+            { step: 1, title: "Select role", subtitle: roleInfo?.title || "Student, alumni, or staff" },
+            { step: 2, title: "Identity details", subtitle: "Name, ID & record" },
           ].map((item) => {
             const active = currentStep === item.step;
             const completed = currentStep > item.step;
@@ -645,6 +639,35 @@ export default function OnboardingScreen() {
                       </View>
                     </Pressable>
                   ))}
+                  <Pressable
+                    onPress={() => router.replace("/guest-declaration" as any)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Visitor"
+                    style={({ pressed, hovered }: any) => ({
+                      paddingHorizontal: SPACE.x6,
+                      paddingVertical: SPACE.x5,
+                      borderTopWidth: 1,
+                      borderTopColor: colors.line,
+                      backgroundColor: hovered || pressed ? colors.panelInset : "transparent",
+                    })}
+                  >
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: SPACE.x4,
+                      }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ ...TYPE.bodyStrong, fontSize: 16, color: colors.ink }}>Visitor</Text>
+                        <Text style={{ ...TYPE.caption, color: colors.inkSoft, marginTop: 3 }}>
+                          Not from LCCB? Request guest access instead.
+                        </Text>
+                      </View>
+                      <ChevronRight size={20} color={colors.inkFaint} />
+                    </View>
+                  </Pressable>
                 </Card>
               </Reveal>
             </View>
@@ -713,6 +736,34 @@ export default function OnboardingScreen() {
                     </View>
                   </Pressable>
                 ))}
+                <Pressable
+                  onPress={() => router.replace("/guest-declaration" as any)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Visitor"
+                  style={{
+                    paddingHorizontal: SPACE.x5,
+                    paddingVertical: SPACE.x4,
+                    borderTopWidth: 1,
+                    borderTopColor: colors.line,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: SPACE.x4,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ ...TYPE.bodyStrong, color: colors.ink }}>Visitor</Text>
+                      <Text style={{ ...TYPE.caption, color: colors.inkSoft, marginTop: 2 }}>
+                        Not from LCCB? Request guest access instead.
+                      </Text>
+                    </View>
+                    <ChevronRight size={18} color={colors.inkFaint} />
+                  </View>
+                </Pressable>
               </Card>
             </Reveal>
           </View>
@@ -729,10 +780,10 @@ export default function OnboardingScreen() {
           <Reveal style={{ width: "100%", maxWidth: 520, alignSelf: "center" }}>
             <Card style={{ padding: SPACE.x8, alignItems: "center" }}>
               <Text style={{ ...TYPE.h1, color: colors.ink, textAlign: "center" }}>
-                This account does not verify
+                This account type does not verify
               </Text>
               <Text style={{ ...TYPE.body, color: colors.inkSoft, textAlign: "center", marginTop: SPACE.x2 }}>
-                Verification is only available to @lccbonline.edu.ph accounts.
+                Your role is already set. Nothing else is needed here.
               </Text>
               <View style={{ marginTop: SPACE.x6, alignSelf: "stretch" }}>
                 <Button label="Back to app" variant="secondary" fullWidth onPress={() => router.replace("/(tabs)/")} />

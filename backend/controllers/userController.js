@@ -448,7 +448,12 @@ const getUserPhotos = async (req, res, next) => {
 
 const updateNote = async (req, res, next) => {
   try {
-    const updated = await userModel.setNote(req.user.id, req.body.note);
+    const updated = await userModel.setNote(
+      req.user.id,
+      req.body.note,
+      req.body.visibility,
+      req.body.audience
+    );
     if (!updated) {
       return res.status(404).json({ error: "User not found" });
     }
@@ -474,7 +479,8 @@ const getMentionableUsers = async (req, res, next) => {
   try {
     const q = req.query.q || "";
     const limit = req.query.limit || 8;
-    const users = await mentionsService.getMentionableUsers(req.user.id, q, limit);
+    const visibility = req.query.visibility === "public" ? "public" : null;
+    const users = await mentionsService.getMentionableUsers(req.user.id, q, limit, visibility);
     res.json({ users });
   } catch (error) {
     next(error);

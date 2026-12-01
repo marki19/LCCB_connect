@@ -130,7 +130,11 @@ export default function CapstonesScreen() {
   };
 
   const renderItem = ({ item }: { item: any }) => (
-    <View
+    <TouchableOpacity
+      onPress={() => router.push(`/post/${item.id}`)}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel={`Open capstone post ${item.title || ""}`}
       style={[
         styles.card,
         { backgroundColor: colors.surface, borderColor: colors.border },
@@ -176,20 +180,7 @@ export default function CapstonesScreen() {
       <Text style={[styles.abstract, { color: colors.textSecondary }]} numberOfLines={3}>
         {item.abstract || "No abstract provided for this manuscript."}
       </Text>
-
-      <View style={styles.cardFooter}>
-        <TouchableOpacity
-          onPress={() => handleOpenPdf(item)}
-          style={[styles.pdfButton, { backgroundColor: colors.action }]}
-          accessibilityRole="button"
-          accessibilityLabel="Read Manuscript PDF"
-        >
-          <FileText size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-          <Text style={styles.pdfButtonText}>Read Manuscript</Text>
-          <ExternalLink size={13} color="#FFFFFF" style={{ marginLeft: 4 }} />
-        </TouchableOpacity>
-      </View>
-    </View>
+    </TouchableOpacity>
   );
 
   return (

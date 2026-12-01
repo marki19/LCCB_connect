@@ -22,8 +22,8 @@ export default function ProfileIdentity({
 }: ProfileIdentityProps) {
   const { colors } = useTheme();
 
-  const avatarSize = isDesktop ? 168 : 108;
-  const avatarOverlap = isDesktop ? -84 : -54;
+  const avatarSize = isDesktop ? 184 : 116;
+  const avatarOverlap = isDesktop ? -96 : -58;
 
   const friendsCount = userData.stats?.friends_count ?? 0;
   const courseOrDept = userData.course_name || userData.department_name;
@@ -64,7 +64,14 @@ export default function ProfileIdentity({
         </View>
 
         {/* Identity Details */}
-        <View style={[styles.infoWrap, isDesktop ? { flex: 1, minWidth: 0 } : { alignItems: "center", width: "100%" }]}>
+        <View
+          style={[
+            styles.infoWrap,
+            isDesktop
+              ? { flex: 1, minWidth: 0, paddingTop: SPACE.x4 }
+              : { alignItems: "center", width: "100%", paddingTop: SPACE.x2 },
+          ]}
+        >
           <View style={styles.nameRow}>
             <Text
               style={[

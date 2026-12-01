@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { View, Text, TouchableOpacity, TextInput, StyleSheet, Alert, ScrollView, Platform, useWindowDimensions } from "react-native";
+import { View, Text, TouchableOpacity, TextInput, StyleSheet, Alert, ScrollView, Platform, useWindowDimensions, Modal, Pressable } from "react-native";
 import { X, Flag, AlertTriangle } from "lucide-react-native";
 import { useTheme } from "../contexts/ThemeContext";
 import { useToast } from "../contexts/ToastContext";
@@ -250,23 +250,38 @@ export default function ReportDialog({ targetType, targetId, isOpen, onClose, on
   const containerMaxHeight = Math.min(height * 0.85, 600);
 
   return (
-    <TouchableOpacity
-      style={styles.overlay}
-      onPress={onClose}
-      accessible={false}
-      accessibilityRole="button"
-      accessibilityLabel="Close report dialog"
+    <Modal
+      visible={isOpen}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
     >
-      <TouchableOpacity
-        ref={containerRef}
-        style={[{ ...styles.container, maxHeight: containerMaxHeight }, { elevation: 20 }]}
-        onPress={() => {}}
-        accessible={false}
-        accessibilityViewIsModal
-        accessibilityRole="dialog"
-        accessibilityLabel="Report content dialog"
-        importantForAccessibility="yes"
+      <Pressable
+        style={[
+          styles.overlay,
+          Platform.OS === "web" ? { justifyContent: "center", alignItems: "center", padding: SPACE.x4 } : undefined,
+        ]}
+        onPress={(e) => {
+          e.stopPropagation?.();
+          onClose();
+        }}
+        accessibilityLabel="Close report dialog"
       >
+        <View
+          ref={containerRef}
+          onStartShouldSetResponder={() => true}
+          {...(Platform.OS === "web" ? ({ onClick: (e: any) => e.stopPropagation() } as any) : {})}
+          style={[
+            { ...styles.container, maxHeight: containerMaxHeight },
+            { elevation: 20 },
+            Platform.OS === "web"
+              ? { width: "100%", maxWidth: 480, borderRadius: RADIUS.xl }
+              : undefined,
+          ]}
+          accessibilityViewIsModal
+          accessibilityRole="dialog"
+          accessibilityLabel="Report content dialog"
+        >
         <View style={styles.handle} accessible={false} accessibilityElementsHidden={true} importantForAccessibility="no-hide-descendants" />
 
         <View style={styles.header}>
@@ -368,7 +383,8 @@ export default function ReportDialog({ targetType, targetId, isOpen, onClose, on
             {loading ? "Submitting..." : "Submit Report"}
           </Text>
         </TouchableOpacity>
-      </TouchableOpacity>
-    </TouchableOpacity>
+        </View>
+      </Pressable>
+    </Modal>
   );
 }

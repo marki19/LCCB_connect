@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { View, Text, TouchableOpacity, TextInput, StyleSheet, Alert, Keyboard, Platform } from "react-native";
-import { X, Send, Edit3, Share2 } from "lucide-react-native";
+import { View, Text, TouchableOpacity, TextInput, StyleSheet, Keyboard, Platform, Modal, Pressable } from "react-native";
+import { X, Send, PenLine, Repeat2 } from "lucide-react-native";
 import { useTheme } from "../contexts/ThemeContext";
+import { useAuth } from "../contexts/AuthContext";
+import { useToast } from "../contexts/ToastContext";
 import { RADIUS, SPACE } from "../lib/tokens";
 import { createRepost } from "../lib/api";
 
@@ -129,6 +131,8 @@ const createStyles = (colors: any) => StyleSheet.create({
 
 export default function RepostDialog({ postId, isOpen, onClose, onSuccess }: RepostDialogProps) {
   const { colors } = useTheme();
+  const { profile } = useAuth();
+  const { showToast } = useToast();
   const styles = createStyles(colors);
   const containerRef = useRef<any>(null);
   const previouslyFocused = useRef<any>(null);
@@ -136,6 +140,14 @@ export default function RepostDialog({ postId, isOpen, onClose, onSuccess }: Rep
   const [mode, setMode] = useState<"instant" | "caption">("instant");
   const [caption, setCaption] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setMode("instant");
+      setCaption("");
+      setLoading(false);
+    }
+  }, [isOpen]);
 
   // Focus management for accessibility
   useEffect(() => {
@@ -176,27 +188,34 @@ export default function RepostDialog({ postId, isOpen, onClose, onSuccess }: Rep
   const handlePost = async () => {
     if (loading) return;
 
+    if (!profile?.id || profile?.role === "guest") {
+      showToast({ message: "Please sign in with your institutional account to repost.", tone: "info" });
+      return;
+    }
+
     if (mode === "caption" && !caption.trim()) {
-      Alert.alert("Add a caption", "Please enter a caption or choose \"Repost\" to share without one.");
+      showToast({ message: "Please enter a caption or choose Repost without one.", tone: "info" });
       return;
     }
 
     setLoading(true);
     try {
       await createRepost(postId, mode === "caption" ? caption.trim() : undefined);
+      setMode("instant");
+      setCaption("");
       onSuccess();
       onClose();
     } catch (e: any) {
-      if (e.code === "DUPLICATE_REPOST") {
-        Alert.alert("Already reposted", "You've already reposted this post.");
+      if (e.code === "ALREADY_REPOSTED" || e.code === "DUPLICATE_REPOST") {
+        showToast({ message: "You've already reposted this post.", tone: "info" });
       } else if (e.code === "REPOSTS_NOT_ALLOWED") {
-        Alert.alert("Reposts disabled", "The author has disabled reposts for this post.");
-      } else if (e.code === "ALREADY_BLOCKED") {
-        Alert.alert("Cannot repost", "You cannot repost content from a blocked user.");
-      } else if (e.code === "POST_DELETED") {
-        Alert.alert("Post unavailable", "The original post has been deleted.");
+        showToast({ message: "The author has disabled reposts for this post.", tone: "error" });
+      } else if (e.code === "BLOCKED" || e.code === "ALREADY_BLOCKED") {
+        showToast({ message: "You cannot repost content from a blocked user.", tone: "error" });
+      } else if (e.code === "POST_NOT_FOUND" || e.code === "POST_DELETED") {
+        showToast({ message: "The original post is no longer available.", tone: "error" });
       } else {
-        Alert.alert("Error", e.message || "Failed to repost. Please try again.");
+        showToast({ message: e.message || "Failed to repost. Please try again.", tone: "error" });
       }
     } finally {
       setLoading(false);
@@ -218,66 +237,67 @@ export default function RepostDialog({ postId, isOpen, onClose, onSuccess }: Rep
   const isOverLimit = charCount > 280;
 
   return (
-    <TouchableOpacity
-      style={styles.overlay}
-      onPress={onClose}
-      accessible={false}
-      accessibilityRole="button"
-      accessibilityLabel="Close repost dialog"
+    <Modal
+      visible={isOpen}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
     >
-      <TouchableOpacity
-        ref={containerRef}
-        style={[styles.container, { elevation: 20 }]}
-        onPress={() => {}}
-        accessible={false}
-        accessibilityViewIsModal
-        accessibilityRole="dialog"
-        accessibilityLabel="Repost dialog"
-        importantForAccessibility="yes"
+      <Pressable
+        style={[
+          styles.overlay,
+          Platform.OS === "web" ? { justifyContent: "center", alignItems: "center", padding: SPACE.x4 } : undefined,
+        ]}
+        onPress={(e) => {
+          e.stopPropagation?.();
+          onClose();
+        }}
+        accessibilityLabel="Close repost dialog"
       >
-        <View style={styles.handle} accessible={false} accessibilityElementsHidden={true} importantForAccessibility="no-hide-descendants" />
+        <View
+          ref={containerRef}
+          onStartShouldSetResponder={() => true}
+          {...(Platform.OS === "web" ? ({ onClick: (e: any) => e.stopPropagation() } as any) : {})}
+          style={[
+            styles.container,
+            { elevation: 20 },
+            Platform.OS === "web"
+              ? { width: "100%", maxWidth: mode === "instant" ? 260 : 440, borderRadius: RADIUS.xl }
+              : undefined,
+          ]}
+          accessibilityViewIsModal
+          accessibilityRole="dialog"
+          accessibilityLabel="Repost or Quote dialog"
+        >
+          {mode === "instant" ? (
+            <View style={{ paddingVertical: SPACE.x1 }}>
+              <TouchableOpacity
+                style={[styles.optionButton, { marginBottom: 4 }]}
+                onPress={handlePost}
+                disabled={loading}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Repost"
+              >
+                <Repeat2 size={20} color={colors.textPrimary} style={styles.optionIcon} strokeWidth={2} />
+                <Text style={[styles.optionText, { fontWeight: "600" }]}>
+                  {loading ? "Reposting..." : "Repost"}
+                </Text>
+              </TouchableOpacity>
 
-        {mode === "instant" ? (
-          <>
-            <Text style={styles.title}>Repost</Text>
-
-            <TouchableOpacity
-              style={[styles.optionButton, styles.optionButtonActive]}
-              onPress={handlePost}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Repost without caption"
-              accessibilityState={{ selected: true }}
-            >
-              <Share2 size={22} color={colors.primary} style={styles.optionIcon} strokeWidth={2} />
-              <Text style={[styles.optionText, styles.optionTextActive]}>Repost</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.optionButton}
-              onPress={() => setMode("caption")}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Repost with caption"
-            >
-              <Edit3 size={22} color={colors.textSecondary} style={styles.optionIcon} />
-              <Text style={styles.optionText}>Repost with Caption</Text>
-            </TouchableOpacity>
-
-            <View style={styles.divider} accessible={false} accessibilityElementsHidden={true} importantForAccessibility="no-hide-descendants" />
-
-            <TouchableOpacity
-              style={styles.optionButton}
-              onPress={onClose}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel repost"
-            >
-              <X size={22} color={colors.textTertiary} style={styles.optionIcon} />
-              <Text style={[styles.optionText, { color: colors.textTertiary }]}>Cancel</Text>
-            </TouchableOpacity>
-          </>
-        ) : (
+              <TouchableOpacity
+                style={[styles.optionButton, { marginBottom: 0 }]}
+                onPress={() => setMode("caption")}
+                disabled={loading}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Quote"
+              >
+                <PenLine size={20} color={colors.textPrimary} style={styles.optionIcon} strokeWidth={2} />
+                <Text style={[styles.optionText, { fontWeight: "600" }]}>Quote</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
           <>
             <TouchableOpacity
               style={{ flexDirection: "row", alignItems: "center", marginBottom: SPACE.x2 }}
@@ -286,8 +306,8 @@ export default function RepostDialog({ postId, isOpen, onClose, onSuccess }: Rep
               accessibilityRole="button"
               accessibilityLabel="Back to repost options"
             >
-              <X size={24} color={colors.textSecondary} />
-              <Text style={{ fontSize: 16, fontWeight: "600", color: colors.textPrimary, marginLeft: SPACE.x3 }}>Add a caption</Text>
+              <X size={22} color={colors.textSecondary} />
+              <Text style={{ fontSize: 16, fontWeight: "600", color: colors.textPrimary, marginLeft: SPACE.x3 }}>Quote post</Text>
             </TouchableOpacity>
 
             <View style={styles.divider} accessible={false} accessibilityElementsHidden={true} importantForAccessibility="no-hide-descendants" />
@@ -337,7 +357,8 @@ export default function RepostDialog({ postId, isOpen, onClose, onSuccess }: Rep
             </View>
           </>
         )}
-      </TouchableOpacity>
-    </TouchableOpacity>
+        </View>
+      </Pressable>
+    </Modal>
   );
 }

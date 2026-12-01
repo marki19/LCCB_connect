@@ -78,9 +78,10 @@ const CONVERSATION_SELECT = `
     'username', pr.username,
     'full_name', pr.full_name,
     'avatar_url', pr.avatar_url,
-    'note', pr.note,
+    'note', public.visible_note(pr.id, $1),
     'department_id', pr.department_id,
-    'department_name', d.name
+    'department_name', d.name,
+    'last_seen_at', CASE WHEN pr.last_seen_visible THEN pr.last_seen_at ELSE NULL END
   ) AS peer,
   (SELECT json_build_object(
       'id', m.id, 'body', m.body, 'sender_id', m.sender_id,

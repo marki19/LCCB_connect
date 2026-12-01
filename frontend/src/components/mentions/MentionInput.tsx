@@ -20,6 +20,7 @@ import { useTheme } from "../../contexts/ThemeContext";
 import { RADIUS, SPACE } from "../../lib/tokens";
 import { apiFetch } from "../../lib/api";
 import { mentionQueryAt, type MentionToken } from "../../lib/mentions";
+import type { ContentVisibility } from "../../types";
 import Avatar from "../Avatar";
 
 export interface MentionUser {
@@ -35,6 +36,7 @@ interface MentionInputProps extends TextInputProps {
   containerStyle?: StyleProp<ViewStyle>;
   onMentionsChange?: (mentions: MentionToken[]) => void;
   knownMentions?: MentionToken[];
+  visibility?: ContentVisibility;
 }
 
 const MentionInput = React.forwardRef<ComponentRef<typeof TextInput>, MentionInputProps>(function MentionInput(
@@ -43,6 +45,7 @@ const MentionInput = React.forwardRef<ComponentRef<typeof TextInput>, MentionInp
     onChangeText,
     onMentionsChange,
     knownMentions = [],
+    visibility = "public",
     containerStyle,
     style,
     onSelectionChange,
@@ -94,7 +97,9 @@ const MentionInput = React.forwardRef<ComponentRef<typeof TextInput>, MentionInp
     debounceTimerRef.current = setTimeout(async () => {
       setLoading(true);
       try {
-        const res = await apiFetch(`/users/mentionable?q=${encodeURIComponent(queryState.query)}`);
+        const res = await apiFetch(
+          `/users/mentionable?q=${encodeURIComponent(queryState.query)}&visibility=${encodeURIComponent(visibility)}`
+        );
         if (res.ok) {
           const data = await res.json();
           setSuggestions(data.users || []);
@@ -112,7 +117,20 @@ const MentionInput = React.forwardRef<ComponentRef<typeof TextInput>, MentionInp
     return () => {
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     };
-  }, [queryState?.query]);
+  }, [queryState?.query, visibility]);
+
+  // Drop stale non-friend mentions when switching to public visibility
+  useEffect(() => {
+    if (visibility !== "public") return;
+    setMentions((prev) => {
+      const filtered = prev.filter((m) => Boolean(m.is_friend));
+      if (filtered.length !== prev.length) {
+        onMentionsChange?.(filtered);
+        return filtered;
+      }
+      return prev;
+    });
+  }, [visibility, onMentionsChange]);
 
   const selectUser = useCallback(
     (user: MentionUser) => {
@@ -130,7 +148,13 @@ const MentionInput = React.forwardRef<ComponentRef<typeof TextInput>, MentionInp
 
       const updatedMentions = [
         ...mentions.filter((m) => m.username !== user.username),
-        { username: user.username, user_id: user.id, id: user.id, full_name: user.full_name },
+        {
+          username: user.username,
+          user_id: user.id,
+          id: user.id,
+          full_name: user.full_name,
+          is_friend: user.is_friend,
+        },
       ];
       setMentions(updatedMentions);
       onMentionsChange?.(updatedMentions);

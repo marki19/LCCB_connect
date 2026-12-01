@@ -1,7 +1,8 @@
-import React, { useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
+import React, { useState, useEffect } from "react";
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Platform, useWindowDimensions } from "react-native";
 import { Camera, Image as ImageIcon, X } from "lucide-react-native";
 import Modal from "../ui/Modal";
+import WebCameraCapture from "./WebCameraCapture";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useToast } from "../../contexts/ToastContext";
 import { captureSnap, pickSnap, uploadToStorage, MAX_UPLOAD_BYTES } from "../../lib/upload";
@@ -30,10 +31,20 @@ export default function QuickSnapComposer({
 }: QuickSnapComposerProps) {
   const { colors } = useTheme();
   const { showToast } = useToast();
+  const { width: windowWidth } = useWindowDimensions();
   const [busy, setBusy] = useState(false);
   const [audience, setAudience] = useState<SnapAudience>("public");
+  const [webCameraOpen, setWebCameraOpen] = useState(false);
+
+  useEffect(() => {
+    if (!visible) setWebCameraOpen(false);
+  }, [visible]);
 
   const handleCapture = async () => {
+    if (Platform.OS === "web") {
+      setWebCameraOpen(true);
+      return;
+    }
     try {
       const media = await captureSnap();
       if (!media) return;
@@ -84,7 +95,12 @@ export default function QuickSnapComposer({
   };
 
   return (
-    <Modal visible={visible} onClose={busy ? () => {} : onClose} maxWidth={420} sheetOnMobile={false}>
+    <Modal
+      visible={visible}
+      onClose={busy ? () => {} : onClose}
+      maxWidth={webCameraOpen ? Math.min(760, Math.max(340, Math.round(windowWidth * 0.92))) : 420}
+      sheetOnMobile={false}
+    >
       <View style={styles.container}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.ink }]}>Quick Snap</Text>
@@ -139,6 +155,14 @@ export default function QuickSnapComposer({
             <ActivityIndicator size="large" color={colors.brand} />
             <Text style={[styles.busyText, { color: colors.inkSoft }]}>Uploading…</Text>
           </View>
+        ) : webCameraOpen && Platform.OS === "web" ? (
+          <WebCameraCapture
+            onCaptured={(media) => {
+              setWebCameraOpen(false);
+              uploadMedia(media);
+            }}
+            onCancel={() => setWebCameraOpen(false)}
+          />
         ) : (
           <View style={styles.actions}>
             <TouchableOpacity

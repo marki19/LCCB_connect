@@ -489,6 +489,7 @@ function LegendRow({
 function BreakdownPanel({ data, colors }: { data: AdminOverview; colors: ThemeTokens }) {
   const roles = [
     { label: "Students", value: data.users.students, color: colors.brandBright },
+    { label: "Alumni", value: data.users.alumni, color: colors.successText },
     { label: "Faculty", value: data.users.faculty, color: colors.jadeBright },
     { label: "Dept. admins", value: data.users.department_admins, color: colors.accentBright },
     { label: "Admins", value: data.users.admins, color: colors.coralBright },

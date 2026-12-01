@@ -246,16 +246,17 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingLeft: SPACE.x4,
-    paddingRight: SPACE.x2,
+    paddingRight: SPACE.x4,
+    paddingBottom: SPACE.x1,
     gap: CARD_GAP,
   },
   card: {
     width: CARD_WIDTH,
-    minHeight: 184,
+    minHeight: 196,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     alignItems: "center",
-    paddingTop: SPACE.x4,
+    paddingTop: SPACE.x3,
     paddingBottom: SPACE.x3,
     paddingHorizontal: SPACE.x2,
     gap: SPACE.x1,
@@ -289,10 +290,13 @@ const styles = StyleSheet.create({
   },
   seeAllCard: {
     justifyContent: "center",
-    gap: 2,
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: SPACE.x2,
   },
   seeAllText: {
     fontSize: 13,
     fontWeight: "700",
+    textAlign: "center",
   },
 });

@@ -12,7 +12,9 @@ const POST_ATTACHMENTS_SQL = `
       'file_name', a.file_name,
       'mime_type', a.mime_type,
       'size_bytes', a.size_bytes,
-      'sort_order', a.sort_order
+      'sort_order', a.sort_order,
+      'preview_keys', COALESCE(a.preview_keys, '[]'::jsonb),
+      'page_count', a.page_count
     ) ORDER BY a.sort_order)
     FROM public.post_attachments a WHERE a.post_id = p.id
   ), '[]'::json) AS attachments
@@ -397,7 +399,17 @@ const buildRepostSelect = (paramsLength, viewerId) => {
         'year_level', pr.year_level,
         'department_id', pr.department_id,
         'department_name', d.name
-      ) AS author
+      ) AS author,
+      json_build_object(
+        'id', rpr.id,
+        'username', rpr.username,
+        'full_name', rpr.full_name,
+        'avatar_url', rpr.avatar_url,
+        'course', rpr.course,
+        'year_level', rpr.year_level,
+        'department_id', rpr.department_id,
+        'department_name', rd.name
+      ) AS reposter
       ${isLikedSubquery}
   `;
 };
@@ -583,7 +595,12 @@ const visiblePostsFor = async ({
       `;
     }
 
-    const repostWhereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+    const repostConditions = conditions.map((c) =>
+      /^p\.author_id = (\$\d+::text)$/.test(c)
+        ? c.replace("p.author_id", "r.reposter_id")
+        : c
+    );
+    const repostWhereClause = repostConditions.length > 0 ? `WHERE ${repostConditions.join(" AND ")}` : "";
     repostParams.push(limit);
 
     const repostSelect = buildRepostSelect(repostParams.length, viewerId);
@@ -592,6 +609,8 @@ const visiblePostsFor = async ({
       ${fromClauseReposts}
       LEFT JOIN profiles pr ON p.author_id = pr.id
       LEFT JOIN public.departments d ON d.id = pr.department_id
+      LEFT JOIN profiles rpr ON r.reposter_id = rpr.id
+      LEFT JOIN public.departments rd ON rd.id = rpr.department_id
       ${repostWhereClause}
       ORDER BY r.created_at DESC, r.id DESC
       LIMIT $${repostParams.length};
@@ -609,6 +628,7 @@ const visiblePostsFor = async ({
         ...derived,
         kind: 'repost',
         post_kind: derived.kind || 'discussion',
+        reposter: row.reposter,
         repost: {
           id: row.repost_id,
           reposter_id: row.reposter_id,
@@ -617,6 +637,7 @@ const visiblePostsFor = async ({
           visibility: row.repost_visibility,
           created_at: row.repost_created_at,
           deleted_at: row.repost_deleted_at,
+          reposter: row.reposter,
         },
       };
     });
@@ -627,10 +648,12 @@ const visiblePostsFor = async ({
     kind: row.kind || 'discussion',
   }));
 
-  // ---- 3. Merge and sort by created_at ---------------------------------------
-  const allItems = [...posts, ...reposts].sort((a, b) => 
-    new Date(b.created_at) - new Date(a.created_at)
-  );
+  // ---- 3. Merge and sort by created_at (repost timestamp for reposts) --------
+  const allItems = [...posts, ...reposts].sort((a, b) => {
+    const aTime = new Date(a.kind === "repost" && a.repost?.created_at ? a.repost.created_at : a.created_at).getTime();
+    const bTime = new Date(b.kind === "repost" && b.repost?.created_at ? b.repost.created_at : b.created_at).getTime();
+    return bTime - aTime;
+  });
 
   // The cursor is built here, beside the ORDER BY it mirrors, so clients never
   // have to know the keyset format. Ordering is `pinned DESC, created_at DESC,
@@ -737,15 +760,26 @@ const createPost = async (postData) => {
       for (let i = 0; i < attachments.length; i++) {
         const att = attachments[i];
         const attRes = await client.query(
-          `INSERT INTO public.post_attachments (post_id, storage_key, file_name, mime_type, size_bytes, sort_order)
-           VALUES ($1, $2, $3, $4, $5, $6)
+          `INSERT INTO public.post_attachments (post_id, storage_key, file_name, mime_type, size_bytes, sort_order, preview_keys, page_count)
+           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
            ON CONFLICT (post_id, storage_key) DO UPDATE
            SET file_name = EXCLUDED.file_name,
                mime_type = EXCLUDED.mime_type,
                size_bytes = EXCLUDED.size_bytes,
-               sort_order = EXCLUDED.sort_order
+               sort_order = EXCLUDED.sort_order,
+               preview_keys = EXCLUDED.preview_keys,
+               page_count = EXCLUDED.page_count
            RETURNING *;`,
-          [post.id, att.storage_key, att.file_name, att.mime_type, att.size_bytes ?? null, i]
+          [
+            post.id,
+            att.storage_key,
+            att.file_name,
+            att.mime_type,
+            att.size_bytes ?? null,
+            i,
+            JSON.stringify(Array.isArray(att.preview_keys) ? att.preview_keys : []),
+            att.page_count ?? null,
+          ]
         );
         persistedAttachments.push(attRes.rows[0]);
       }
@@ -886,15 +920,26 @@ const updatePost = async (id, authorId, postData) => {
         for (let i = 0; i < candidateAttachments.length; i++) {
           const att = candidateAttachments[i];
           const attRes = await client.query(
-            `INSERT INTO public.post_attachments (post_id, storage_key, file_name, mime_type, size_bytes, sort_order)
-             VALUES ($1, $2, $3, $4, $5, $6)
+            `INSERT INTO public.post_attachments (post_id, storage_key, file_name, mime_type, size_bytes, sort_order, preview_keys, page_count)
+             VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
              ON CONFLICT (post_id, storage_key) DO UPDATE
              SET file_name = EXCLUDED.file_name,
                  mime_type = EXCLUDED.mime_type,
                  size_bytes = EXCLUDED.size_bytes,
-                 sort_order = EXCLUDED.sort_order
+                 sort_order = EXCLUDED.sort_order,
+                 preview_keys = EXCLUDED.preview_keys,
+                 page_count = EXCLUDED.page_count
              RETURNING *;`,
-            [id, att.storage_key, att.file_name, att.mime_type, att.size_bytes ?? null, i]
+            [
+              id,
+              att.storage_key,
+              att.file_name,
+              att.mime_type,
+              att.size_bytes ?? null,
+              i,
+              JSON.stringify(Array.isArray(att.preview_keys) ? att.preview_keys : []),
+              att.page_count ?? null,
+            ]
           );
           persistedAttachments.push(attRes.rows[0]);
         }
@@ -949,6 +994,30 @@ const softDeletePost = async (id, authorId) => {
   const sql = `UPDATE posts SET deleted_at = now() WHERE id = $1 AND author_id = $2 RETURNING *;`;
   const result = await db.query(sql, [id, authorId]);
   return result.rows[0];
+};
+
+const getArchivedPostsByAuthor = async (authorId) => {
+  const sql = `
+    SELECT id, title, content, type, kind, image_url, image_urls, deleted_at, created_at
+      FROM posts
+     WHERE author_id = $1
+       AND deleted_at IS NOT NULL
+     ORDER BY deleted_at DESC
+     LIMIT 50;
+  `;
+  const result = await db.query(sql, [authorId]);
+  return result.rows;
+};
+
+const restoreOwnPost = async (id, authorId) => {
+  const sql = `
+    UPDATE posts
+       SET deleted_at = NULL
+     WHERE id = $1 AND author_id = $2 AND deleted_at IS NOT NULL
+     RETURNING *;
+  `;
+  const result = await db.query(sql, [id, authorId]);
+  return result.rows[0] || null;
 };
 
 const adminDeletePost = async (id) => {
@@ -1254,6 +1323,8 @@ module.exports = {
   createPost,
   updatePost,
   softDeletePost,
+  getArchivedPostsByAuthor,
+  restoreOwnPost,
   adminDeletePost,
   toggleLike,
   getComments,

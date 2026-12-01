@@ -11,6 +11,8 @@ export type PostAttachment = {
   size_bytes?: number | null;
   sort_order?: number;
   url?: string;
+  preview_keys?: string[];
+  page_count?: number | null;
 };
 
 /** Who may read a post or thesis. Enforced in Postgres (see migration 014). */
@@ -132,6 +134,7 @@ export type ConversationPeer = {
   note?: string | null;
   department_id: string | null;
   department_name: string | null;
+  last_seen_at?: string | null;
 };
 
 export type Message = {

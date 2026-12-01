@@ -18,6 +18,7 @@ installConsoleRedactor();
 const userRouter = require("./routes/userRouter");
 const postRouter = require("./routes/postRouter");
 const moderationRouter = require("./routes/moderationRouter");
+const documentAccessRouter = require("./routes/documentAccessRouter");
 const publicRouter = require("./routes/publicRouter");
 const adminRouter = require("./routes/adminRouter");
 const adminCatalogRouter = require("./routes/adminCatalogRouter");
@@ -210,6 +211,7 @@ app.use(
   auth.requireContentAccess,
   moderationRouter
 );
+app.use("/api/document-access", documentAccessRouter);
 app.use(
   "/api/notifications",
   auth.requireAuth,

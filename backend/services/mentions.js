@@ -20,13 +20,18 @@ function extractTokens(text) {
 
 /**
  * Returns users that authorId can mention, optionally filtered by search query.
- * Mentionable users must be friends OR belong to the same department, excluding guests and self.
+ * Public visibility allows accepted friends only; non-public allows friends OR same department.
  */
-async function getMentionableUsers(authorId, query = "", limit = 8, client = null) {
+async function getMentionableUsers(authorId, query = "", limit = 8, visibility = null, client = null) {
+  if (visibility && typeof visibility === "object" && typeof visibility.query === "function") {
+    client = visibility;
+    visibility = null;
+  }
   const runner = client || db;
   const qTrim = (query || "").trim();
   const searchPattern = `%${qTrim}%`;
   const cappedLimit = Math.min(Math.max(1, parseInt(limit, 10) || 8), 50);
+  const visParam = visibility === "public" ? "public" : null;
 
   const sql = `
     SELECT p.id, p.username, p.full_name, p.avatar_url,
@@ -44,13 +49,17 @@ async function getMentionableUsers(authorId, query = "", limit = 8, client = nul
       )
       AND (
         public.is_friend($1, p.id)
-        OR (a.department_id IS NOT NULL AND a.department_id = p.department_id)
+        OR (
+          COALESCE($5::text, '') <> 'public'
+          AND a.department_id IS NOT NULL
+          AND a.department_id = p.department_id
+        )
       )
     ORDER BY p.full_name ASC
     LIMIT $4
   `;
 
-  const res = await runner.query(sql, [authorId, qTrim, searchPattern, cappedLimit]);
+  const res = await runner.query(sql, [authorId, qTrim, searchPattern, cappedLimit, visParam]);
   return res.rows;
 }
 
@@ -85,12 +94,14 @@ async function resolveMentionIds(
 
   const allTargetIds = Array.from(new Set([...(explicitIds || []), ...tokenUserIds]));
   if (allTargetIds.length === 0) {
-    return { allowed: [], rejected: [] };
+    return { allowed: [], rejected: [], rejected_users: [] };
   }
 
   const checkRes = await runner.query(
     `SELECT
        p.id,
+       p.username,
+       p.full_name,
        p.role,
        public.is_friend($1, p.id) AS is_friend,
        public.can_mention($1, p.id) AS can_mention
@@ -106,10 +117,21 @@ async function resolveMentionIds(
 
   const allowed = [];
   const rejected = [];
+  const rejectedUsersMap = new Map();
+  const pushRejected = (tid, row) => {
+    rejected.push(tid);
+    if (row && !rejectedUsersMap.has(tid)) {
+      rejectedUsersMap.set(tid, {
+        id: row.id,
+        username: row.username,
+        full_name: row.full_name,
+      });
+    }
+  };
 
   for (const tid of allTargetIds) {
     if (tid === authorId) {
-      rejected.push(tid);
+      pushRejected(tid, foundMap.get(tid));
       continue;
     }
 
@@ -117,13 +139,13 @@ async function resolveMentionIds(
     if (!row) {
       // If it was explicitly requested by ID and doesn't exist, reject it
       if ((explicitIds || []).includes(tid)) {
-        rejected.push(tid);
+        pushRejected(tid, null);
       }
       continue;
     }
 
     if (row.role === "guest") {
-      rejected.push(tid);
+      pushRejected(tid, row);
       continue;
     }
 
@@ -132,14 +154,14 @@ async function resolveMentionIds(
       if (row.is_friend) {
         allowed.push(tid);
       } else {
-        rejected.push(tid);
+        pushRejected(tid, row);
       }
     } else {
       // Department, custom, or friend visibility allows friend OR same department
       if (row.can_mention) {
         allowed.push(tid);
       } else {
-        rejected.push(tid);
+        pushRejected(tid, row);
       }
     }
   }
@@ -147,6 +169,7 @@ async function resolveMentionIds(
   return {
     allowed: Array.from(new Set(allowed)),
     rejected: Array.from(new Set(rejected)),
+    rejected_users: Array.from(rejectedUsersMap.values()),
   };
 }
 

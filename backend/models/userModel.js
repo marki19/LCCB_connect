@@ -14,6 +14,7 @@ const PROFILE_COLUMNS = [
   "cover_url",
   "note",
   "note_updated_at",
+  "note_visibility",
   "bio",
   "course",
   "year_level",
@@ -186,6 +187,15 @@ const getAllUsers = async ({
   const result = await db.query(sql, [id]);
   const row = result.rows[0];
   if (!row) return null;
+  if (row.note_visibility === "custom") {
+    const audRes = await db.query(
+      `SELECT user_id FROM public.profile_note_audience WHERE owner_id = $1`,
+      [id]
+    );
+    row.note_audience = audRes.rows.map((r) => r.user_id);
+  } else {
+    row.note_audience = [];
+  }
   const role = normalizeRole(row.role);
   if (
     role === "superadmin" ||
@@ -234,8 +244,9 @@ const getPublicProfile = async (targetId, viewerId = null) => {
       p.full_name,
       p.avatar_url,
       p.cover_url,
-      p.note,
-      p.note_updated_at,
+      public.visible_note(p.id, $2::text) AS note,
+      CASE WHEN public.visible_note(p.id, $2::text) IS NOT NULL THEN p.note_updated_at ELSE NULL END AS note_updated_at,
+      CASE WHEN $2::text = p.id THEN p.note_visibility ELSE NULL END AS note_visibility,
       p.contact_scope,
       p.contact_email,
       p.facebook_url,
@@ -332,6 +343,7 @@ const getPublicProfile = async (targetId, viewerId = null) => {
     cover_url: row.cover_url,
     note: row.note,
     note_updated_at: row.note_updated_at,
+    ...(isSelf ? { note_visibility: row.note_visibility || "friends" } : {}),
     contact_scope: scope,
     contact_email: hideContact ? null : row.contact_email,
     facebook_url: hideContact ? null : row.facebook_url,
@@ -770,28 +782,65 @@ const removeCover = async (id) => {
   return result.rows[0];
 };
 
-const setNote = async (id, note) => {
+const setNote = async (id, note, visibility = null, audience = null) => {
   const text = note ? note.trim() : null;
-  const sql = text
-    ? `
-    UPDATE public.profiles
-    SET note = $1,
-        note_updated_at = NOW(),
-        updated_at = NOW()
-    WHERE id = $2
-    RETURNING ${PROFILE_RETURNING};
-  `
-    : `
-    UPDATE public.profiles
-    SET note = NULL,
-        note_updated_at = NULL,
-        updated_at = NOW()
-    WHERE id = $1
-    RETURNING ${PROFILE_RETURNING};
-  `;
-  const params = text ? [text, id] : [id];
-  const result = await db.query(sql, params);
-  return result.rows[0];
+  const vis = visibility || null;
+
+  return db.withTransaction(async (client) => {
+    const sql = text
+      ? `
+      UPDATE public.profiles
+      SET note = $1,
+          note_updated_at = NOW(),
+          note_visibility = COALESCE($2::public.content_visibility, note_visibility),
+          updated_at = NOW()
+      WHERE id = $3
+      RETURNING ${PROFILE_RETURNING};
+    `
+      : `
+      UPDATE public.profiles
+      SET note = NULL,
+          note_updated_at = NULL,
+          updated_at = NOW()
+      WHERE id = $1
+      RETURNING ${PROFILE_RETURNING};
+    `;
+    const params = text ? [text, vis, id] : [id];
+    const result = await client.query(sql, params);
+    const updated = result.rows[0];
+    if (!updated) return null;
+
+    if (text && updated.note_visibility === "custom" && Array.isArray(audience)) {
+      await client.query(`DELETE FROM public.profile_note_audience WHERE owner_id = $1`, [id]);
+      const cleanAudience = Array.from(new Set(audience.filter(Boolean)));
+      if (cleanAudience.length > 0) {
+        await client.query(
+          `INSERT INTO public.profile_note_audience (owner_id, user_id)
+           SELECT $1, friend_id
+           FROM (
+             SELECT CASE WHEN f.requester_id = $1 THEN f.addressee_id ELSE f.requester_id END AS friend_id
+             FROM public.friendships f
+             WHERE f.status = 'accepted' AND (f.requester_id = $1 OR f.addressee_id = $1)
+           ) accepted
+           WHERE accepted.friend_id = ANY($2::text[])
+           ON CONFLICT DO NOTHING`,
+          [id, cleanAudience]
+        );
+      }
+    }
+
+    if (updated.note_visibility === "custom") {
+      const audRes = await client.query(
+        `SELECT user_id FROM public.profile_note_audience WHERE owner_id = $1`,
+        [id]
+      );
+      updated.note_audience = audRes.rows.map((r) => r.user_id);
+    } else {
+      updated.note_audience = [];
+    }
+
+    return updated;
+  });
 };
 
 module.exports = {
