@@ -30,6 +30,7 @@ import { fetchDepartments } from "../../src/lib/catalog";
 import type { Department } from "../../src/types";
 import { RADIUS, SPACE } from "../../src/lib/tokens";
 import { FeedSkeletonList } from "../../src/components/ui/SkeletonLoaders";
+import FilterDropdown from "../../src/components/ui/FilterDropdown";
 
 export default function CapstonesScreen() {
   const router = useRouter();
@@ -268,40 +269,16 @@ export default function CapstonesScreen() {
             </TouchableOpacity>
           ))}
 
-          {/* Department Select if available */}
+          {/* Department Dropdown */}
           {departments.length > 0 && (
-            <TouchableOpacity
-              onPress={() => {
-                if (selectedDeptId) {
-                  setSelectedDeptId(null);
-                } else {
-                  setSelectedDeptId(departments[0]?.id || null);
-                }
-              }}
-              style={[
-                styles.filterPill,
-                {
-                  backgroundColor: selectedDeptId ? colors.brandSolid : colors.surfaceSunken,
-                  borderColor: selectedDeptId ? colors.brandSolid : colors.border,
-                },
-              ]}
-            >
-              <Building2
-                size={14}
-                color={selectedDeptId ? "#FFFFFF" : colors.textSecondary}
-                style={{ marginRight: 4 }}
-              />
-              <Text
-                style={[
-                  styles.filterPillText,
-                  { color: selectedDeptId ? "#FFFFFF" : colors.textPrimary },
-                ]}
-              >
-                {selectedDeptId
-                  ? departments.find((d) => d.id === selectedDeptId)?.name || "Department"
-                  : "All Departments"}
-              </Text>
-            </TouchableOpacity>
+            <FilterDropdown
+              value={selectedDeptId}
+              options={departments.map((d) => ({ value: d.id, label: d.name }))}
+              onChange={setSelectedDeptId}
+              allLabel="All Departments"
+              renderIcon={(iconColor) => <Building2 size={14} color={iconColor} />}
+              accessibilityLabel="Filter by department"
+            />
           )}
         </View>
       </View>
