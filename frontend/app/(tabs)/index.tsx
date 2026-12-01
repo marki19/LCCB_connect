@@ -411,7 +411,11 @@ export default function HomeScreen() {
         >
           <FlatList
             data={posts}
-            keyExtractor={(item) => String(item.id)}
+            keyExtractor={(item) =>
+              item.kind === "repost" && item.repost?.id
+                ? `repost:${item.repost.id}`
+                : `post:${item.id}`
+            }
             removeClippedSubviews={Platform.OS === "android"}
             initialNumToRender={5}
             maxToRenderPerBatch={5}
