@@ -58,7 +58,7 @@ import Modal from "../../src/components/ui/Modal";
 import EmptyState from "../../src/components/admin/EmptyState";
 import { PostImageGallery } from "../../src/components/PostImageGallery";
 import AttachmentStrip from "../../src/components/AttachmentStrip";
-import WebPreviewCarousel from "../../src/components/WebPreviewCarousel";
+import WebPreviewCarousel, { isPreviewableAttachment } from "../../src/components/WebPreviewCarousel";
 import RichText from "../../src/components/mentions/RichText";
 import MentionInput from "../../src/components/mentions/MentionInput";
 import type { MentionToken } from "../../src/lib/mentions";
@@ -103,7 +103,7 @@ function getInitials(name?: string | null) {
 }
 
 export default function PostDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, slide } = useLocalSearchParams<{ id: string; slide?: string }>();
   const router = useRouter();
   const { profile } = useAuth();
   const { colors, isDark } = useTheme();
@@ -683,18 +683,26 @@ export default function PostDetailScreen() {
           </View>
         ) : null}
 
-        {/* Live Website / Web App Carousel Preview (mobile only; desktop renders in left theatre) */}
-        {!isDesktop && (post.preview_metadata || post.previewUrl || post.live_url) ? (
+        {/* Live Website / Web App & Previewable Document Carousel (mobile only; desktop renders in left theatre) */}
+        {!isDesktop && (post.preview_metadata || post.previewUrl || post.live_url || (post.attachments && post.attachments.length > 0)) ? (
           <WebPreviewCarousel
             primaryUrl={post.previewUrl}
             liveUrl={post.live_url}
             metadata={post.preview_metadata}
+            attachments={post.attachments}
+            postId={post.id}
+            authorId={post.author?.id}
+            authorName={post.author?.name}
+            authorAvatarUrl={post.author?.avatarUrl}
+            isOwner={Boolean(profile?.id && profile.id === post.author?.id)}
+            viewerMode="expanded"
+            initialSlideKey={slide ?? null}
             embedHeight={460}
             style={{ marginBottom: SPACE.x4 }}
           />
         ) : null}
 
-        {/* Document Attachments (mobile only; desktop renders in left theatre) */}
+        {/* Non-previewable Document Attachments (mobile only; desktop renders in left theatre) */}
         {!isDesktop && (
           <AttachmentStrip
             attachments={post.attachments}
@@ -704,6 +712,7 @@ export default function PostDetailScreen() {
             authorAvatarUrl={post.author?.avatarUrl}
             isOwner={Boolean(profile?.id && profile.id === post.author?.id)}
             mode="expanded"
+            excludePreviewable
           />
         )}
 
@@ -1118,6 +1127,8 @@ export default function PostDetailScreen() {
   if (isDesktop) {
     const hasWebPreview = Boolean(post.preview_metadata || post.previewUrl || post.live_url);
     const hasDocAttachments = Array.isArray(post.attachments) && post.attachments.some((a: any) => !a.mime_type?.startsWith("image/"));
+    const hasPreviewableDocs = Array.isArray(post.attachments) && post.attachments.some(isPreviewableAttachment);
+    const hasAnyCarouselSlide = mediaList.length > 0 || hasWebPreview || hasPreviewableDocs;
 
     return (
       <View
@@ -1161,100 +1172,26 @@ export default function PostDetailScreen() {
             <X size={22} color="#FFFFFF" strokeWidth={2.5} />
           </Pressable>
 
-          {mediaList.length > 0 ? (
-            /* Image Gallery */
-            <View style={{ width: "100%", height: "100%", justifyContent: "center", alignItems: "center", padding: 24 }}>
-              <AppImage
-                source={currentMedia}
-                style={{
-                  width: "100%",
-                  height: Math.max(320, Math.round(windowHeight * 0.86)),
-                }}
-                contentFit="contain"
-              />
-
-              {mediaList.length > 1 ? (
-                <>
-                  <Pressable
-                    onPress={() =>
-                      setActiveMediaIndex((prev) => (prev > 0 ? prev - 1 : mediaList.length - 1))
-                    }
-                    accessibilityLabel="Previous image"
-                    style={({ pressed }) => ({
-                      position: "absolute",
-                      left: 20,
-                      top: "50%",
-                      transform: [{ translateY: -22 }],
-                      width: 44,
-                      height: 44,
-                      borderRadius: 22,
-                      backgroundColor: pressed ? "rgba(0,0,0,0.8)" : "rgba(0,0,0,0.5)",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    })}
-                  >
-                    <ChevronLeft size={26} color="#FFFFFF" />
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() =>
-                      setActiveMediaIndex((prev) => (prev < mediaList.length - 1 ? prev + 1 : 0))
-                    }
-                  accessibilityLabel="Next image"
-                  style={({ pressed }) => ({
-                    position: "absolute",
-                    right: 20,
-                    top: "50%",
-                    transform: [{ translateY: -22 }],
-                    width: 44,
-                    height: 44,
-                    borderRadius: 22,
-                    backgroundColor: pressed ? "rgba(0,0,0,0.8)" : "rgba(0,0,0,0.5)",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  })}
-                >
-                  <ChevronRight size={26} color="#FFFFFF" />
-                </Pressable>
-
-                {/* Multi-image dot indicator */}
-                <View
-                  style={{
-                    position: "absolute",
-                    bottom: 24,
-                    flexDirection: "row",
-                    gap: 8,
-                    backgroundColor: "rgba(0,0,0,0.6)",
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    borderRadius: RADIUS.pill,
-                  }}
-                >
-                  {mediaList.map((_, idx) => (
-                    <View
-                      key={idx}
-                      style={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: 4,
-                        backgroundColor: idx === activeMediaIndex ? "#FFFFFF" : "rgba(255,255,255,0.4)",
-                      }}
-                    />
-                  ))}
-                </View>
-                </>
-              ) : null}
-            </View>
-          ) : hasWebPreview ? (
-            <View style={{ width: "100%", maxWidth: 920, paddingHorizontal: 40 }}>
+          {hasAnyCarouselSlide ? (
+            <View style={{ width: "100%", maxWidth: 960, height: "92%", paddingHorizontal: 32, paddingTop: 44, justifyContent: "center" }}>
               <WebPreviewCarousel
+                images={mediaList}
                 primaryUrl={post.previewUrl}
                 liveUrl={post.live_url}
                 metadata={post.preview_metadata}
+                attachments={post.attachments}
+                postId={post.id}
+                authorId={post.author?.id}
+                authorName={post.author?.name}
+                authorAvatarUrl={post.author?.avatarUrl}
+                isOwner={Boolean(profile?.id && profile.id === post.author?.id)}
+                viewerMode="expanded"
+                initialSlideKey={slide ?? null}
+                embedHeight={Math.max(360, Math.round(windowHeight * 0.78))}
               />
             </View>
           ) : hasDocAttachments ? (
-            <View style={{ width: "100%", maxWidth: 880, height: "86%", paddingHorizontal: 32 }}>
+            <View style={{ width: "100%", maxWidth: 920, height: "90%", paddingHorizontal: 28, paddingTop: 48 }}>
               <AttachmentStrip
                 attachments={post.attachments}
                 postId={post.id}

@@ -366,7 +366,7 @@ function PostCard({
       ]}
     >
       {/* Author row */}
-      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingTop: 14, paddingBottom: 10 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, paddingTop: 14, paddingBottom: 10 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`View ${post.author.name}'s profile`}
@@ -377,24 +377,29 @@ function PostCard({
             }
           }}
           style={({ pressed }: any) => ({
-            flexDirection: "row",
-            alignItems: "center",
             flex: 1,
+            minWidth: 0,
             opacity: pressed ? 0.8 : 1,
           })}
         >
-          <Avatar
-            name={post.author.name}
-            avatarUrl={post.author.avatarUrl}
-            size={44}
-            style={{ marginRight: 10 }}
-          />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 14, fontWeight: "700", color: colors.textPrimary }}>{post.author.name}</Text>
-            <Text style={{ fontSize: 12, color: colors.textTertiary, marginTop: 1 }}>{post.author.course || "—"} · {post.author.yearLevel || "—"}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", flex: 1, minWidth: 0 }}>
+            <Avatar
+              name={post.author.name}
+              avatarUrl={post.author.avatarUrl}
+              size={42}
+              style={{ marginRight: 10 }}
+            />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "700", color: colors.textPrimary }}>
+                {post.author.name}
+              </Text>
+              <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textTertiary, marginTop: 1 }}>
+                {post.author.course || "—"} · {post.author.yearLevel || "—"}
+              </Text>
+            </View>
           </View>
         </Pressable>
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0, marginLeft: 8 }}>
           {/* Visibility badge — shown for ALL viewers */}
           {post.visibility ? (
             <VisibilityBadge visibility={post.visibility} />
@@ -469,17 +474,24 @@ function PostCard({
         ))}
       </View>
 
-      {/* Website / Link Carousel Preview */}
-      {(post.preview_metadata || post.previewUrl || (post as any).live_url) ? (
+      {/* Website / Link & Previewable Document Carousel */}
+      {(post.preview_metadata || post.previewUrl || (post as any).live_url || (post.attachments && post.attachments.length > 0)) ? (
         <WebPreviewCarousel
           primaryUrl={post.previewUrl}
           liveUrl={(post as any).live_url}
           metadata={post.preview_metadata}
+          attachments={post.attachments}
+          postId={post.id}
+          authorId={post.author.id}
+          authorName={post.author.name}
+          authorAvatarUrl={post.author.avatarUrl || undefined}
+          isOwner={isOwner}
+          viewerMode="card"
           style={{ marginHorizontal: 14, marginBottom: 12 }}
         />
       ) : null}
 
-      {/* Document Attachments */}
+      {/* Non-previewable Document Attachments */}
       <AttachmentStrip
         attachments={post.attachments}
         postId={post.id}
@@ -488,6 +500,7 @@ function PostCard({
         authorAvatarUrl={post.author.avatarUrl || undefined}
         isOwner={isOwner}
         mode="card"
+        excludePreviewable
       />
 
       {/* Divider */}

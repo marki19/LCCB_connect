@@ -325,10 +325,26 @@ export default function ThreadPane({ conversationId, onBack }: ThreadPaneProps) 
   // Pre-accept, only the requester may send; a block stops everyone.
   const canReply = !blocked && (!isRequested || isRequester);
 
+  const formatLastSeen = (iso?: string | null): string | null => {
+    if (!iso) return null;
+    const ts = new Date(iso).getTime();
+    if (!Number.isFinite(ts)) return null;
+    const mins = Math.max(1, Math.floor((Date.now() - ts) / 60_000));
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    const days = Math.floor(hrs / 24);
+    return `${days}d ago`;
+  };
+
+  const lastSeenText = !peerMode ? formatLastSeen(peer?.last_seen_at) : null;
+
   const subtitle = peerTyping
     ? "typing…"
     : peerMode
     ? PRESENCE_LABELS[peerMode]
+    : lastSeenText
+    ? `Active ${lastSeenText}`
     : "Offline";
 
   const displayMessages = useMemo(() => messages, [messages]);

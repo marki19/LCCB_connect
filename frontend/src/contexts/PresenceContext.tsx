@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { AppState, AppStateStatus } from "react-native";
+import { AppState, AppStateStatus, Platform } from "react-native";
 import { useAuth } from "./AuthContext";
 import {
   getConnectionStatus,
@@ -16,6 +16,7 @@ import {
   setPresenceMode as setTrackedPresenceMode,
   startRealtime,
   stopRealtime,
+  untrackPresence,
   type ConnectionStatus,
   type PresenceState,
 } from "../lib/realtime";
@@ -117,7 +118,7 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(timer);
   }, [userId, isGuest]);
 
-  // Background → record last-seen; foreground → re-announce + ping.
+  // Background → record last-seen (and untrack on native); foreground → re-announce + ping.
   useEffect(() => {
     if (!userId || isGuest) return;
     const subscription = AppState.addEventListener("change", (next: AppStateStatus) => {
@@ -125,9 +126,26 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
         void setTrackedPresenceMode(modeRef.current);
         void heartbeat({ mode: modeRef.current }).catch(() => undefined);
       } else if (next === "background") {
+        if (Platform.OS !== "web") {
+          void untrackPresence();
+        }
         void heartbeat({}).catch(() => undefined);
       }
     });
+
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      const handlePageHide = () => {
+        void untrackPresence();
+      };
+      window.addEventListener("pagehide", handlePageHide);
+      window.addEventListener("beforeunload", handlePageHide);
+      return () => {
+        subscription.remove();
+        window.removeEventListener("pagehide", handlePageHide);
+        window.removeEventListener("beforeunload", handlePageHide);
+      };
+    }
+
     return () => subscription.remove();
   }, [userId, isGuest]);
 
@@ -141,8 +159,14 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const isOnline = useCallback((id: string) => Boolean(presences[id]?.length), [presences]);
-  const modeOf = useCallback((id: string) => presences[id]?.[0]?.mode ?? null, [presences]);
+  const isOnline = useCallback(
+    (id: string) => Boolean(presences[id]?.some((p) => p.mode !== "invisible")),
+    [presences]
+  );
+  const modeOf = useCallback(
+    (id: string) => presences[id]?.find((p) => p.mode !== "invisible")?.mode ?? null,
+    [presences]
+  );
 
   const value = useMemo(
     () => ({ mode, setMode, status, presences, isOnline, modeOf }),

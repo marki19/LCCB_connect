@@ -33,6 +33,19 @@ import { ListRowSkeleton } from "../ui/SkeletonLoaders";
 import { usePresence } from "../../contexts/PresenceContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useAuth } from "../../contexts/AuthContext";
+
+function formatLastSeenShort(iso?: string | null): string | null {
+  if (!iso) return null;
+  const ts = new Date(iso).getTime();
+  if (!Number.isFinite(ts)) return null;
+  const mins = Math.max(1, Math.floor((Date.now() - ts) / 60_000));
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h`;
+  const days = Math.floor(hrs / 24);
+  if (days <= 7) return `${days}d`;
+  return null;
+}
 import { useToast } from "../../contexts/ToastContext";
 import { onConversation, onMessage } from "../../lib/realtime";
 import {
@@ -360,7 +373,9 @@ const handleTabChange = (value: string) => {
 
         {/* Friends' snaps and active status */}
         {activeRailPeers.map((peer) => {
-          const isOnline = modeOf(peer.id) === "online";
+          const peerMode = modeOf(peer.id);
+          const isOnline = Boolean(peerMode);
+          const lastSeenLabel = isOnline ? null : formatLastSeenShort(peer.last_seen_at);
           const firstName = (peer.full_name || peer.username || "Friend").split(" ")[0];
           const hasNote = Boolean(peer.note && peer.note.trim().length > 0);
 
@@ -426,7 +441,7 @@ const handleTabChange = (value: string) => {
                       },
                     ]}
                   />
-                ) : (
+                ) : lastSeenLabel ? (
                   <View
                     style={[
                       styles.elapsedBadge,
@@ -437,10 +452,10 @@ const handleTabChange = (value: string) => {
                     ]}
                   >
                     <Text style={{ fontSize: 9, fontWeight: "700", color: colors.presenceOnline }}>
-                      12m
+                      {lastSeenLabel}
                     </Text>
                   </View>
-                )}
+                ) : null}
               </View>
               <Text numberOfLines={1} style={[styles.snapName, { color: colors.ink, fontWeight: "600" }]}>
                 {firstName}
@@ -455,7 +470,7 @@ const handleTabChange = (value: string) => {
   const renderChat = (item: Conversation) => {
     const peer = item.peer;
     const active = activeId === item.id;
-    const isOnline = peer ? modeOf(peer.id) === "online" : false;
+    const isOnline = peer ? Boolean(modeOf(peer.id)) : false;
     const hasUnread = item.unread > 0;
     const isFromMe = item.last_message?.sender_id === profile?.id;
     const previewBody = formatMessagePreview(item.last_message?.body);
@@ -546,7 +561,7 @@ const handleTabChange = (value: string) => {
   const renderRequest = (item: Conversation, kind: "received" | "sent") => {
     const peer = item.peer;
     const active = activeId === item.id;
-    const isOnline = peer ? modeOf(peer.id) === "online" : false;
+    const isOnline = peer ? Boolean(modeOf(peer.id)) : false;
     const lastMsg = formatMessagePreview(item.last_message?.body);
 
     return (

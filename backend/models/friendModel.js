@@ -17,7 +17,8 @@ const PEER_PROFILE = `
     'full_name', pr.full_name,
     'avatar_url', pr.avatar_url,
     'department_id', pr.department_id,
-    'department_name', d.name
+    'department_name', d.name,
+    'last_seen_at', CASE WHEN pr.last_seen_visible THEN pr.last_seen_at ELSE NULL END
   ) AS peer
 `;
 
@@ -63,7 +64,8 @@ const listFriends = async (userId, { limit = DEFAULT_LIMIT } = {}) => {
         'avatar_url', pr.avatar_url,
         'note', public.visible_note(pr.id, $1),
         'department_id', pr.department_id,
-        'department_name', d.name
+        'department_name', d.name,
+        'last_seen_at', CASE WHEN pr.last_seen_visible THEN pr.last_seen_at ELSE NULL END
       ) AS peer,
       f.created_at AS friends_since
     FROM public.friendships f

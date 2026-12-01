@@ -65,7 +65,12 @@ export default function LiveWebPreviewCard({
   }
 
   const desktopScale = containerWidth > 0 ? containerWidth / 1920 : 0.36;
-  const scaledHeight = containerWidth > 0 ? Math.max(220, Math.round(1080 * desktopScale)) : embedHeight;
+  const scaledHeight =
+    Platform.OS !== "web"
+      ? 400
+      : containerWidth > 0
+      ? Math.max(240, Math.round(1080 * desktopScale))
+      : embedHeight;
 
   return (
     <View
@@ -175,7 +180,11 @@ export default function LiveWebPreviewCard({
           <NativeWebView
             source={{ uri: targetUrl }}
             onLoadEnd={() => setFrameLoading(false)}
-            style={{ flex: 1 }}
+            nestedScrollEnabled={true}
+            scrollEnabled={true}
+            scalesPageToFit={true}
+            showsVerticalScrollIndicator={true}
+            style={{ flex: 1, width: "100%", height: "100%" }}
           />
         ) : (
           <View style={styles.fallbackBox}>

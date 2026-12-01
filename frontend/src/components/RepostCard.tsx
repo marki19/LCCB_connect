@@ -363,11 +363,18 @@ export default function RepostCard({ post, repostInfo, onDeleted }: RepostCardPr
           </View>
         )}
 
-        {(post.preview_metadata || post.previewUrl || (post as any).live_url) ? (
+        {(post.preview_metadata || post.previewUrl || (post as any).live_url || (post.attachments && post.attachments.length > 0)) ? (
           <WebPreviewCarousel
             primaryUrl={post.previewUrl}
             liveUrl={(post as any).live_url}
             metadata={post.preview_metadata}
+            attachments={post.attachments}
+            postId={post.id}
+            authorId={post.author.id}
+            authorName={post.author.name}
+            authorAvatarUrl={post.author.avatarUrl || undefined}
+            isOwner={isOwner}
+            viewerMode="card"
             style={{ marginBottom: 6 }}
           />
         ) : null}
@@ -380,6 +387,7 @@ export default function RepostCard({ post, repostInfo, onDeleted }: RepostCardPr
           authorAvatarUrl={post.author.avatarUrl || undefined}
           isOwner={isOwner}
           mode="card"
+          excludePreviewable
         />
       </TouchableOpacity>
 

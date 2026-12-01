@@ -281,7 +281,7 @@ function FloatingChatInner({
     }
   }, [peer.peerId, peer.initialDraft]);
 
-  const peerOnline = modeOf(peer.peerId) === "online";
+  const peerOnline = Boolean(modeOf(peer.peerId));
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {

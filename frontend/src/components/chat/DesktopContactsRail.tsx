@@ -28,7 +28,7 @@ interface DesktopContactsRailProps {
 
 export default function DesktopContactsRail({ peers }: DesktopContactsRailProps) {
   const { colors } = useTheme();
-  const { modeOf } = usePresence();
+  const { isOnline: checkOnline, modeOf } = usePresence();
   const { openChat } = useFloatingChat();
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -37,14 +37,14 @@ export default function DesktopContactsRail({ peers }: DesktopContactsRailProps)
   const sortedPeers = useMemo(() => {
     const list = [...peers];
     return list.sort((a, b) => {
-      const aOnline = modeOf(a.id) === "online" ? 1 : 0;
-      const bOnline = modeOf(b.id) === "online" ? 1 : 0;
+      const aOnline = checkOnline(a.id) ? 1 : 0;
+      const bOnline = checkOnline(b.id) ? 1 : 0;
       if (aOnline !== bOnline) return bOnline - aOnline;
       const aName = a.full_name || a.username || "";
       const bName = b.full_name || b.username || "";
       return aName.localeCompare(bName);
     });
-  }, [peers, modeOf]);
+  }, [peers, checkOnline]);
 
   const filteredPeers = useMemo(() => {
     if (!query.trim()) return sortedPeers;
@@ -106,7 +106,7 @@ export default function DesktopContactsRail({ peers }: DesktopContactsRailProps)
           </View>
         ) : (
           filteredPeers.map((peer) => {
-            const isOnline = modeOf(peer.id) === "online";
+            const peerMode = modeOf(peer.id);
             const displayName = peer.full_name || peer.username || "Student";
             return (
               <Pressable
@@ -134,15 +134,9 @@ export default function DesktopContactsRail({ peers }: DesktopContactsRailProps)
                     name={displayName}
                     avatarUrl={peer.avatar_url}
                     size={34}
+                    showPresence
+                    mode={peerMode}
                   />
-                  {isOnline && (
-                    <View
-                      style={[
-                        styles.presenceDot,
-                        { borderColor: colors.surfacePage },
-                      ]}
-                    />
-                  )}
                 </View>
                 <Text
                   style={[styles.contactName, { color: colors.ink }]}

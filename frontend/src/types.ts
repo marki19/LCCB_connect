@@ -134,6 +134,7 @@ export type ConversationPeer = {
   note?: string | null;
   department_id: string | null;
   department_name: string | null;
+  last_seen_at?: string | null;
 };
 
 export type Message = {

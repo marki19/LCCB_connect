@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { View, Text, StyleSheet, Platform } from "react-native";
+import { useRouter } from "expo-router";
 import { useTheme } from "../contexts/ThemeContext";
 import FilePreviewModal, { FilePreviewItem } from "./files/FilePreviewModal";
 import InlineDocumentViewer from "./files/InlineDocumentViewer";
+import { getDocSlideId, isPreviewableAttachment } from "./WebPreviewCarousel";
 import type { PostAttachment } from "../types";
 
 type Props = {
@@ -13,6 +15,7 @@ type Props = {
   authorAvatarUrl?: string;
   isOwner?: boolean;
   mode?: "card" | "expanded";
+  excludePreviewable?: boolean;
 };
 
 export default function AttachmentStrip({
@@ -23,25 +26,32 @@ export default function AttachmentStrip({
   authorAvatarUrl,
   isOwner = false,
   mode = "card",
+  excludePreviewable = false,
 }: Props) {
   const { colors } = useTheme();
+  const router = useRouter();
   const [previewDoc, setPreviewDoc] = useState<FilePreviewItem | null>(null);
 
   if (!attachments || attachments.length === 0) return null;
 
   // Filter for document attachments (non-image files)
   const docs = attachments.filter(
-    (att) => att.mime_type && !att.mime_type.startsWith("image/")
+    (att) =>
+      att.mime_type &&
+      !att.mime_type.startsWith("image/") &&
+      (!excludePreviewable || !isPreviewableAttachment(att))
   );
 
   if (docs.length === 0) return null;
 
   return (
-    <View style={styles.container}>
-      <Text style={[styles.header, { color: colors.textTertiary }]}>
-        {mode === "expanded" ? `Document Viewer (${docs.length})` : `Attachments (${docs.length})`}
-      </Text>
-      <View style={styles.list}>
+    <View style={[styles.container, mode === "expanded" && { flex: 1, marginHorizontal: 0, marginBottom: 0 }]}>
+      {mode !== "expanded" && (
+        <Text style={[styles.header, { color: colors.textTertiary }]}>
+          {`Attachments (${docs.length})`}
+        </Text>
+      )}
+      <View style={[styles.list, mode === "expanded" && { flex: 1 }]}>
         {docs.map((doc, idx) => (
           <InlineDocumentViewer
             key={doc.id || doc.storage_key || idx}
@@ -52,7 +62,14 @@ export default function AttachmentStrip({
             authorAvatarUrl={authorAvatarUrl}
             isOwner={isOwner}
             mode={mode}
-            onOpenFullscreen={() =>
+            onOpenFullscreen={() => {
+              if (postId) {
+                router.push({
+                  pathname: "/post/[id]",
+                  params: { id: String(postId), slide: getDocSlideId(doc, idx) },
+                });
+                return;
+              }
               setPreviewDoc({
                 url: doc.url,
                 storage_key: doc.storage_key,
@@ -61,8 +78,8 @@ export default function AttachmentStrip({
                 size_bytes: doc.size_bytes,
                 preview_keys: doc.preview_keys,
                 page_count: doc.page_count,
-              })
-            }
+              });
+            }}
           />
         ))}
       </View>

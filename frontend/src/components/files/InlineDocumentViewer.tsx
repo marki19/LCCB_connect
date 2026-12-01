@@ -11,7 +11,6 @@ import {
 } from "react-native";
 import {
   FileText,
-  Maximize2,
   Eye,
   ExternalLink,
   MessageCircle,
@@ -20,6 +19,7 @@ import {
   ZoomOut,
 } from "lucide-react-native";
 import { useRouter } from "expo-router";
+import { safeBack } from "../../lib/navigation";
 import { AppImage } from "../AppImage";
 import { resolveFileUrl } from "../../lib/files";
 import { useTheme } from "../../contexts/ThemeContext";
@@ -111,6 +111,9 @@ export default function InlineDocumentViewer({
         initialDraft: requestDraft,
       });
       onCloseParent?.();
+      if (mode === "expanded") {
+        safeBack("/(tabs)");
+      }
       return;
     }
     try {
@@ -221,13 +224,13 @@ export default function InlineDocumentViewer({
     <View
       style={[
         styles.expandedWrap,
-        mode === "fullscreen" && { flex: 1 },
+        { flex: 1 },
         { borderColor: colors.border, backgroundColor: "#1E2025" },
       ]}
     >
       {/* PDF Web Reader Top Toolbar */}
-      <View style={styles.readerToolbar}>
-        <View style={styles.toolbarGroup}>
+      <View style={[styles.readerToolbar, !isDesktop && { flexWrap: "wrap", gap: 6 }]}>
+        <View style={[styles.toolbarGroup, { flex: 1, minWidth: 120 }]}>
           {previewKeys.length > 0 && isDesktop && (
             <TouchableOpacity
               onPress={() => setShowSidebar((v) => !v)}
@@ -237,7 +240,7 @@ export default function InlineDocumentViewer({
               <PanelLeft size={16} color="#E2E8F0" />
             </TouchableOpacity>
           )}
-          <Text numberOfLines={1} style={styles.toolbarTitle}>
+          <Text numberOfLines={1} style={[styles.toolbarTitle, !isDesktop && { maxWidth: 160 }]}>
             {fileName}
           </Text>
         </View>
@@ -268,8 +271,8 @@ export default function InlineDocumentViewer({
           </View>
         )}
 
-        <View style={styles.toolbarGroup}>
-          {!isOwner && authorId && (
+        {isDesktop && !isOwner && authorId && (
+          <View style={styles.toolbarGroup}>
             <TouchableOpacity
               onPress={handleMessageOwner}
               style={[styles.ctaBtn, { backgroundColor: colors.brandSolid }]}
@@ -277,17 +280,8 @@ export default function InlineDocumentViewer({
               <MessageCircle size={13} color="#FFFFFF" />
               <Text style={styles.ctaBtnText}>Message Owner</Text>
             </TouchableOpacity>
-          )}
-          {mode === "expanded" && onOpenFullscreen ? (
-            <TouchableOpacity
-              onPress={onOpenFullscreen}
-              style={styles.toolbarBtn}
-              accessibilityLabel="Open fullscreen"
-            >
-              <Maximize2 size={14} color="#E2E8F0" />
-            </TouchableOpacity>
-          ) : null}
-        </View>
+          </View>
+        )}
       </View>
 
       {isOwner && fullUrl ? (
@@ -343,7 +337,7 @@ export default function InlineDocumentViewer({
         )
       ) : (
         /* PDF Web Reader Body: Thumbnail Sidebar + Scrollable A4 Pages (1-3 clear, 4+ blurred) */
-        <View style={[styles.readerSplit, mode === "fullscreen" && { flex: 1 }]}>
+        <View style={[styles.readerSplit, { flex: 1 }]}>
           {previewKeys.length > 0 && showSidebar && isDesktop && (
             <ScrollView style={styles.thumbSidebar} contentContainerStyle={styles.thumbSidebarContent}>
               {previewKeys.map((k, idx) => {
@@ -430,6 +424,15 @@ export default function InlineDocumentViewer({
                 <Text style={styles.canvasFooterText}>
                   Showing pages 1–3 clearly. Remaining pages are blurred — message {authorName || "the owner"} for the full copy.
                 </Text>
+                {!isDesktop && (
+                  <TouchableOpacity
+                    onPress={handleMessageOwner}
+                    style={[styles.ctaBtn, { backgroundColor: colors.brandSolid, marginTop: 10, alignSelf: "center" }]}
+                  >
+                    <MessageCircle size={14} color="#FFFFFF" />
+                    <Text style={styles.ctaBtnText}>Message Owner</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             )}
           </ScrollView>

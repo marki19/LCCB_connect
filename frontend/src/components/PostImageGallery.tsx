@@ -331,6 +331,7 @@ const styles = StyleSheet.create({
   },
   singleWrapper: {
     width: "100%",
+    alignSelf: "center",
     borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1,
