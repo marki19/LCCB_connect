@@ -48,6 +48,7 @@ type PendingAction = {
   id: string;
   type?: ContentType;
   reportSource?: "message" | "content";
+  alsoResolveReportId?: string;
   action: ModerationAction | "reviewed" | "dismissed";
   title: string;
   description: string;
@@ -71,6 +72,7 @@ type QueueItem = {
   reportSource?: "message" | "content";
   /** For content reports: the reported surface, shown on the card. */
   targetType?: string;
+  targetId?: string;
 };
 
 const TYPE_OPTIONS = [
@@ -246,9 +248,10 @@ export default function AdminContentScreen() {
             report.reporter?.full_name || report.reporter?.username || "Unknown",
           author: report.author?.full_name || report.author?.username || "Unknown",
           createdAt: report.created_at,
-          postId: report.post_id || undefined,
+          postId: report.post_id || (report.target_type === "post" ? report.target_id : undefined),
           reportSource: "content" as const,
           targetType: report.target_type,
+          targetId: report.target_id || report.post_id || undefined,
         })),
       ].sort(
         (a, b) =>
@@ -302,7 +305,7 @@ export default function AdminContentScreen() {
   };
 
   const openContentAction = (
-    item: { id: string; type: ContentType; title: string },
+    item: { id: string; type: ContentType; title: string; alsoResolveReportId?: string },
     action: ModerationAction
   ) => {
     const verbs: Record<ModerationAction, string> = {
@@ -316,6 +319,7 @@ export default function AdminContentScreen() {
       report: false,
       id: item.id,
       type: item.type,
+      alsoResolveReportId: item.alsoResolveReportId,
       action,
       title: `${verbs[action]} ${item.type}`,
       description:
@@ -377,6 +381,13 @@ export default function AdminContentScreen() {
           pending.action as ModerationAction,
           input.reason
         );
+        if (pending.alsoResolveReportId) {
+          await resolveContentReport(
+            pending.alsoResolveReportId,
+            "reviewed",
+            input.reason
+          ).catch(() => {});
+        }
         const actionVerb = pending.action === "restore" ? "restored" : pending.action === "hide" ? "hidden" : pending.action === "approve" ? "approved" : "deleted";
         const msg = `${pending.type[0].toUpperCase()}${pending.type.slice(1)} ${actionVerb}.`;
         setNotice(msg);
@@ -599,7 +610,7 @@ export default function AdminContentScreen() {
                         </Text>
                       </View>
                     </View>
-                    {item.kind !== "report" && item.postId ? (
+                    {item.postId ? (
                       <TouchableOpacity
                         onPress={() => router.push(`/post/${item.postId}` as any)}
                       >
@@ -660,6 +671,72 @@ export default function AdminContentScreen() {
                             Dismiss
                           </Text>
                         </TouchableOpacity>
+                        {item.reportSource === "content" &&
+                        (item.targetType === "post" ||
+                          item.targetType === "thesis" ||
+                          item.targetType === "comment") &&
+                        (item.targetId || item.postId) ? (
+                          <>
+                            <TouchableOpacity
+                              onPress={() =>
+                                openContentAction(
+                                  {
+                                    id: (item.targetId || item.postId)!,
+                                    type: item.targetType as ContentType,
+                                    title: item.title,
+                                    alsoResolveReportId: item.id,
+                                  },
+                                  "hide"
+                                )
+                              }
+                              style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                borderRadius: 10,
+                                borderWidth: 1,
+                                borderColor: colors.warning,
+                                backgroundColor: colors.warningSurface,
+                                paddingHorizontal: 12,
+                                paddingVertical: 8,
+                              }}
+                            >
+                              <EyeOff size={14} color={colors.warningText} />
+                              <Text style={{ marginLeft: 6, fontSize: 12, fontWeight: "700", color: colors.warningText }}>
+                                Hide
+                              </Text>
+                            </TouchableOpacity>
+                            {superadmin ? (
+                              <TouchableOpacity
+                                onPress={() =>
+                                  openContentAction(
+                                    {
+                                      id: (item.targetId || item.postId)!,
+                                      type: item.targetType as ContentType,
+                                      title: item.title,
+                                      alsoResolveReportId: item.id,
+                                    },
+                                    "delete"
+                                  )
+                                }
+                                style={{
+                                  flexDirection: "row",
+                                  alignItems: "center",
+                                  borderRadius: 10,
+                                  borderWidth: 1,
+                                  borderColor: colors.destructive,
+                                  backgroundColor: colors.destructiveSurface,
+                                  paddingHorizontal: 12,
+                                  paddingVertical: 8,
+                                }}
+                              >
+                                <Trash2 size={14} color={colors.destructiveText} />
+                                <Text style={{ marginLeft: 6, fontSize: 12, fontWeight: "700", color: colors.destructiveText }}>
+                                  Delete
+                                </Text>
+                              </TouchableOpacity>
+                            ) : null}
+                          </>
+                        ) : null}
                       </>
                     ) : (
                       <>

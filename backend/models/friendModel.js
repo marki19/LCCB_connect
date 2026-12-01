@@ -61,6 +61,7 @@ const listFriends = async (userId, { limit = DEFAULT_LIMIT } = {}) => {
         'username', pr.username,
         'full_name', pr.full_name,
         'avatar_url', pr.avatar_url,
+        'note', public.visible_note(pr.id, $1),
         'department_id', pr.department_id,
         'department_name', d.name
       ) AS peer,

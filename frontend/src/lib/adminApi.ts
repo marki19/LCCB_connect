@@ -42,6 +42,7 @@ export type AdminOverview = {
   users: {
     total: number;
     students: number;
+    alumni: number;
     faculty: number;
     department_admins: number;
     admins: number;

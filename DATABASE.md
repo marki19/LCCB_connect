@@ -224,7 +224,7 @@ Migration `011_storage_buckets.sql` creates two public buckets:
 
 | Column | Accepted values |
 |---|---|
-| `profiles.role` | `student`, `faculty`, `departmentAdmin`, `department_admin`, `admin`, `superadmin`, `superAdmin` |
+| `profiles.role` | `guest`, `user`, `student`, `alumni`, `faculty`, `departmentAdmin`, `department_admin`, `admin`, `superadmin`, `superAdmin` |
 | `profiles.message_policy` | `everyone`, `department`, `selected`, `nobody` |
 | `profiles.presence_mode` | `online`, `away`, `busy`, `dnd`, `invisible` |
 | `posts.type` (repo) | `text`, `image`, `project`, `capstone`, `website` |

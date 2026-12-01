@@ -1,11 +1,13 @@
 import React, { createContext, useContext, useState, useCallback } from "react";
 import { openConversation, markRead } from "../lib/messages";
+import { resolveFileUrl } from "../lib/files";
 
 export interface ActiveChatPeer {
   conversationId?: string;
   peerId: string;
   peerName?: string;
   avatarUrl?: string;
+  initialDraft?: string;
 }
 
 export interface FloatingChatContextValue {
@@ -32,7 +34,13 @@ export function FloatingChatProvider({ children }: { children: React.ReactNode }
       try {
         const conv = await openConversation(peer.peerId);
         setActiveChat((curr) =>
-          curr?.peerId === peer.peerId ? { ...curr, conversationId: conv.id } : curr
+          curr?.peerId === peer.peerId
+            ? {
+                ...curr,
+                conversationId: conv.id,
+                avatarUrl: curr.avatarUrl || resolveFileUrl(conv.peer?.avatar_url) || undefined,
+              }
+            : curr
         );
         void markRead(conv.id).catch(() => undefined);
       } catch (err) {

@@ -32,7 +32,9 @@ router.delete("/saved/collections/:id", requireVerified, savedCollectionControll
 
 // Routes (global requireAuth is applied when this router is mounted in app.js)
 router.get("/", postController.getPosts);
+router.get("/archived", postController.getArchivedPosts);
 router.get("/:id", postController.getPost);
+router.post("/:id/restore", requireVerified, postController.restorePost);
 router.post(
   "/",
   postCreateLimiter,

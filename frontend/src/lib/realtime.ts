@@ -331,3 +331,22 @@ export async function sendTyping(conversationId: string, typing: boolean) {
     })
     .catch(() => undefined);
 }
+
+const homeRefreshListeners = new Set<() => void>();
+
+export function emitHomeRefresh() {
+  for (const fn of homeRefreshListeners) {
+    try {
+      fn();
+    } catch {
+      // ignore listener error
+    }
+  }
+}
+
+export function onHomeRefresh(fn: () => void) {
+  homeRefreshListeners.add(fn);
+  return () => {
+    homeRefreshListeners.delete(fn);
+  };
+}

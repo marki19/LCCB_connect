@@ -51,19 +51,59 @@ async function verifyFileOwnership(category, filename, user) {
   }
 
   if (category === "theses") {
+    const key = `${category}/${filename}`;
     const { rows } = await db.query(
-      `SELECT p.author_id AS uploader_id
+      `SELECT public.can_read_attachment($1, $2) AS allowed`,
+      [String(user.id), key]
+    );
+    if (!rows[0]?.allowed) return false;
+
+    // Consume 1 open for granted non-owner readers (30s debounce for PDF range requests)
+    await db.query(
+      `UPDATE public.document_grants g
+          SET opens_used = g.opens_used + 1,
+              last_opened_at = now()
          FROM public.post_attachments a
          JOIN public.posts p ON p.id = a.post_id
-        WHERE a.storage_key ILIKE $1
-        LIMIT 1`,
-      [likePattern]
+        WHERE a.storage_key = $2
+          AND g.post_id = p.id
+          AND p.author_id <> $1
+          AND g.user_id = $1
+          AND g.revoked_at IS NULL
+          AND g.expires_at > now()
+          AND g.opens_used < g.max_opens
+          AND (g.last_opened_at IS NULL OR g.last_opened_at < now() - interval '30 seconds')`,
+      [String(user.id), key]
     );
-    if (!rows.length) return false;
-    return String(rows[0].uploader_id) === String(user.id);
+    return true;
   }
 
   if (category === "documents") {
+    const key = `${category}/${filename}`;
+    const { rows: grantRows } = await db.query(
+      `SELECT public.can_read_attachment($1, $2) AS allowed`,
+      [String(user.id), key]
+    );
+    if (grantRows[0]?.allowed) {
+      await db.query(
+        `UPDATE public.document_grants g
+            SET opens_used = g.opens_used + 1,
+                last_opened_at = now()
+           FROM public.post_attachments a
+           JOIN public.posts p ON p.id = a.post_id
+          WHERE a.storage_key = $2
+            AND g.post_id = p.id
+            AND p.author_id <> $1
+            AND g.user_id = $1
+            AND g.revoked_at IS NULL
+            AND g.expires_at > now()
+            AND g.opens_used < g.max_opens
+            AND (g.last_opened_at IS NULL OR g.last_opened_at < now() - interval '30 seconds')`,
+        [String(user.id), key]
+      );
+      return true;
+    }
+
     const { rows } = await db.query(
       `SELECT user_id FROM public.user_documents WHERE file_url ILIKE $1 LIMIT 1`,
       [likePattern]

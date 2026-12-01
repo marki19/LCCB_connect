@@ -439,6 +439,7 @@ async function getOverview() {
       `SELECT
          COUNT(*)::int AS total,
          COUNT(*) FILTER (WHERE ${ROLE_NORMALIZED_SQL} = 'student')::int AS students,
+         COUNT(*) FILTER (WHERE ${ROLE_NORMALIZED_SQL} = 'alumni')::int AS alumni,
          COUNT(*) FILTER (WHERE ${ROLE_NORMALIZED_SQL} = 'faculty')::int AS faculty,
          COUNT(*) FILTER (WHERE ${ROLE_NORMALIZED_SQL} = 'departmentadmin')::int AS department_admins,
          COUNT(*) FILTER (WHERE ${ROLE_NORMALIZED_SQL} = 'admin')::int AS admins,

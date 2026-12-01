@@ -40,9 +40,14 @@ function isSchoolAccount(email) {
  * is part of every staff form because it scopes who reviews them. Admin and
  * superadmin forms carry no catalog fields at all — and superadmin is absent
  * entirely, because superadmins never verify.
+ *
+ * Alumni carry no catalog fields either: they are verified against the
+ * registrar's alumni record by name, student ID, and birthdate, and their
+ * department may since have been renamed or dissolved.
  */
 const ROLE_FIELDS = {
   [ROLES.STUDENT]: { department: true, course: true, yearLevel: true },
+  [ROLES.ALUMNI]: { department: false, course: false, yearLevel: false },
   [ROLES.FACULTY]: { department: true, course: false, yearLevel: false },
   [ROLES.DEPARTMENT_ADMIN]: { department: true, course: false, yearLevel: false },
   [ROLES.ADMIN]: { department: false, course: false, yearLevel: false },
@@ -109,25 +114,32 @@ function resolveRequestRole(profileRole, requestedRole) {
 /**
  * Who reviews whom.
  *
- *   superadmin        never verifies; reviews admin and department-admin requests
+ *   superadmin        never verifies; reviews admin, department-admin, and alumni requests
  *   admin             reviewed by superadmins
  *   departmentAdmin   reviewed by superadmins and admins
  *   faculty           reviewed by department admins, own department only
  *   student           reviewed by department admins, own department only
+ *   alumni            reviewed by admins and superadmins, campus-wide
  *
  * The sets are exclusive, exactly as the policy states: an admin's request is
  * only a superadmin's to decide, so one admin can never clear another. The same
  * table drives the notification fan-out, so nobody is told about a request they
  * cannot act on.
  *
+ * Alumni are campus-reviewed because they have no department to scope a queue
+ * to; a department admin therefore cannot decide one.
+ *
  * `byDepartment: true` means the reviewer must share the requester's department.
  */
 const REVIEWER_SCOPE = {
   [ROLES.SUPER_ADMIN]: {
-    roles: [ROLES.ADMIN, ROLES.DEPARTMENT_ADMIN],
+    roles: [ROLES.ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.ALUMNI],
     byDepartment: false,
   },
-  [ROLES.ADMIN]: { roles: [ROLES.DEPARTMENT_ADMIN], byDepartment: false },
+  [ROLES.ADMIN]: {
+    roles: [ROLES.DEPARTMENT_ADMIN, ROLES.ALUMNI],
+    byDepartment: false,
+  },
   [ROLES.DEPARTMENT_ADMIN]: {
     roles: [ROLES.FACULTY, ROLES.STUDENT],
     byDepartment: true,

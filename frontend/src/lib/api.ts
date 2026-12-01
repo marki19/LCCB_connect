@@ -521,11 +521,37 @@ export function adaptPost(row: any): any {
     mentions: Array.isArray(row.mentions) ? row.mentions : [],
     repost: row.repost
       ? {
+          id: row.repost.id,
           caption: row.repost.caption,
           created_at: row.repost.created_at,
           reposter: {
-            ...row.repost.reposter,
-            avatarUrl: resolveFileUrl(row.repost.reposter?.avatar_url || row.repost.reposter?.avatarUrl),
+            ...(row.repost.reposter || row.reposter || {}),
+            id: row.repost.reposter?.id || row.reposter?.id || row.repost.reposter_id || row.author_id,
+            name:
+              row.repost.reposter?.full_name ||
+              row.repost.reposter?.name ||
+              row.reposter?.full_name ||
+              authorName,
+            initials: (
+              (
+                row.repost.reposter?.full_name ||
+                row.repost.reposter?.name ||
+                row.reposter?.full_name ||
+                authorName
+              )
+                .split(" ")
+                .map((n: string) => n[0])
+                .join("")
+                .substring(0, 2) || "LC"
+            ).toUpperCase(),
+            avatarUrl: resolveFileUrl(
+              row.repost.reposter?.avatar_url ||
+                row.repost.reposter?.avatarUrl ||
+                row.reposter?.avatar_url
+            ),
+            course: row.repost.reposter?.department_name || row.reposter?.department_name || "—",
+            yearLevel: row.repost.reposter?.year_level || row.reposter?.year_level || "—",
+            username: row.repost.reposter?.username || row.reposter?.username,
           },
         }
       : undefined,
@@ -545,6 +571,8 @@ export interface UserProfileData {
   cover_url?: string | null;
   note?: string | null;
   note_updated_at?: string | null;
+  note_visibility?: "public" | "friends" | "custom" | "private" | null;
+  note_audience?: string[];
   bio?: string | null;
   year_level?: string | null;
   role: string;
@@ -594,10 +622,18 @@ export async function removeCover(): Promise<{ message: string; cover_url: null 
   });
 }
 
-export async function updateNote(note: string | null): Promise<UserProfileData> {
+export async function updateNote(
+  note: string | null,
+  visibility?: "public" | "friends" | "custom" | "private",
+  audience?: string[]
+): Promise<UserProfileData> {
   return apiJson<UserProfileData>('/users/me/note', {
     method: 'PUT',
-    body: JSON.stringify({ note }),
+    body: JSON.stringify({
+      note,
+      ...(visibility ? { visibility } : {}),
+      ...(visibility === 'custom' && Array.isArray(audience) ? { audience } : {}),
+    }),
   });
 }
 

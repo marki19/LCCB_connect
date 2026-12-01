@@ -19,7 +19,8 @@ The server **derives identity from the verified JWT only** — never from the re
 
 | Role | Key | Description |
 |---|---|---|
-| `student` | `student` | Default for new accounts |
+| `student` | `student` | Enrolled student; default after onboarding |
+| `alumni` | `alumni` | Graduate; verifies the student record they last held |
 | `faculty` | `faculty` | Academic adviser / reviewer |
 | `departmentAdmin` | `departmentAdmin` | Head of a department |
 | `admin` | `admin` | Institution administrator |

@@ -41,6 +41,11 @@ export function PostImageGallery({
   }, [images, fallbackImageUrl]);
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [singleAspect, setSingleAspect] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSingleAspect(null);
+  }, [imageList[0]]);
 
   // Keyboard navigation on Web (ArrowLeft, ArrowRight, Escape)
   useEffect(() => {
@@ -75,21 +80,72 @@ export function PostImageGallery({
   };
 
   const count = imageList.length;
+  const isDesktop = Platform.OS === "web" && windowWidth >= 768;
+  const maxSingleHeight = isDesktop ? 520 : 420;
+  const clampedSingleAspect = singleAspect ? Math.max(0.55, Math.min(2.2, singleAspect)) : 4 / 3;
+  const isPortraitOrSquare = singleAspect !== null && singleAspect < 1.25;
 
   return (
     <View style={styles.container}>
-      {/* 1 Photo Layout */}
+      {/* 1 Photo Layout (Adapts to natural aspect ratio without cropping portrait/square) */}
       {count === 1 && (
         <Pressable
           onPress={() => handleImagePress(0)}
           accessibilityRole="button"
           accessibilityLabel="View photo in fullscreen"
-          style={[styles.singleWrapper, { borderColor: colors.border }]}
+          style={[
+            styles.singleWrapper,
+            {
+              borderColor: colors.border,
+              backgroundColor: colors.surfaceSunken,
+              aspectRatio: clampedSingleAspect,
+              maxHeight: maxSingleHeight,
+              position: "relative",
+            },
+          ]}
         >
+          {isPortraitOrSquare && (
+            <>
+              <AppImage
+                source={{ uri: imageList[0] }}
+                style={[
+                  {
+                    position: "absolute",
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                    left: 0,
+                    transform: [{ scale: 1.15 }],
+                  },
+                  Platform.OS === "web" ? ({ filter: "blur(24px) brightness(0.78)" } as any) : undefined,
+                ]}
+                contentFit="cover"
+                blurRadius={Platform.OS === "web" ? undefined : 24}
+              />
+              <View
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  left: 0,
+                  backgroundColor: "rgba(0, 0, 0, 0.16)",
+                }}
+              />
+            </>
+          )}
           <AppImage
             source={{ uri: imageList[0] }}
             style={styles.singleImage}
-            contentFit="cover"
+            contentFit={isPortraitOrSquare ? "contain" : "cover"}
+            onLoad={(e: any) => {
+              const w = e?.source?.width ?? e?.nativeEvent?.source?.width;
+              const h = e?.source?.height ?? e?.nativeEvent?.source?.height;
+              if (typeof w === "number" && typeof h === "number" && w > 0 && h > 0) {
+                setSingleAspect(w / h);
+              }
+            }}
           />
         </Pressable>
       )}
@@ -105,7 +161,7 @@ export function PostImageGallery({
               accessibilityLabel={`View photo ${idx + 1} of 2`}
               style={[
                 styles.halfWrapper,
-                { borderColor: colors.border, height: 210 },
+                { borderColor: colors.border, height: isDesktop ? 260 : 210 },
               ]}
             >
               <AppImage
@@ -127,7 +183,7 @@ export function PostImageGallery({
             accessibilityLabel="View photo 1 of 3"
             style={[
               styles.topHeroWrapper,
-              { borderColor: colors.border, height: 180 },
+              { borderColor: colors.border, height: isDesktop ? 240 : 180 },
             ]}
           >
             <AppImage
@@ -145,7 +201,7 @@ export function PostImageGallery({
                 accessibilityLabel={`View photo ${idx + 2} of 3`}
                 style={[
                   styles.halfWrapper,
-                  { borderColor: colors.border, height: 130 },
+                  { borderColor: colors.border, height: isDesktop ? 170 : 130 },
                 ]}
               >
                 <AppImage
@@ -171,7 +227,7 @@ export function PostImageGallery({
                 accessibilityLabel={`View photo ${idx + 1} of 4`}
                 style={[
                   styles.halfWrapper,
-                  { borderColor: colors.border, height: 135 },
+                  { borderColor: colors.border, height: isDesktop ? 180 : 135 },
                 ]}
               >
                 <AppImage
@@ -191,7 +247,7 @@ export function PostImageGallery({
                 accessibilityLabel={`View photo ${idx + 3} of 4`}
                 style={[
                   styles.halfWrapper,
-                  { borderColor: colors.border, height: 135 },
+                  { borderColor: colors.border, height: isDesktop ? 180 : 135 },
                 ]}
               >
                 <AppImage
@@ -275,11 +331,9 @@ const styles = StyleSheet.create({
   },
   singleWrapper: {
     width: "100%",
-    height: 250,
     borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1,
-    backgroundColor: "#1E293B",
   },
   singleImage: {
     width: "100%",

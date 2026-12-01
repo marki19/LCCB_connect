@@ -247,6 +247,30 @@ const deleteSnap = async (snapId, authorId) => {
   return result.rows[0] || null;
 };
 
+const getArchivedSnapsByAuthor = async (authorId) => {
+  const sql = `
+    SELECT id, media_key, media_type, caption, created_at, expires_at
+      FROM public.snaps
+     WHERE author_id = $1
+       AND expires_at <= NOW()
+     ORDER BY expires_at DESC
+     LIMIT 50;
+  `;
+  const result = await db.query(sql, [authorId]);
+  return result.rows;
+};
+
+const restoreOwnSnap = async (snapId, authorId) => {
+  const sql = `
+    UPDATE public.snaps
+       SET expires_at = NOW() + INTERVAL '24 hours'
+     WHERE id = $1 AND author_id = $2
+     RETURNING *;
+  `;
+  const result = await db.query(sql, [snapId, authorId]);
+  return result.rows[0] || null;
+};
+
 /**
  * Maintenance: the expired snaps due for purge, oldest expiry first.
  *
@@ -298,6 +322,8 @@ module.exports = {
   recordReaction,
   removeReaction,
   deleteSnap,
+  getArchivedSnapsByAuthor,
+  restoreOwnSnap,
   listExpiredSnaps,
   countExpiredSnaps,
   purgeSnapRows,

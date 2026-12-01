@@ -19,6 +19,9 @@ const BUCKET_MIME_TYPES: Record<string, string[]> = {
     'application/msword',
     'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-excel',
+    'text/csv',
   ],
   videos: ['video/mp4', 'video/webm'],
   snaps: ['image/png', 'image/jpeg', 'image/webp', 'video/mp4', 'video/webm'],
@@ -65,6 +68,12 @@ export function extensionForMime(mime: string): string {
       return '.doc';
     case 'application/vnd.ms-powerpoint':
       return '.ppt';
+    case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+      return '.xlsx';
+    case 'application/vnd.ms-excel':
+      return '.xls';
+    case 'text/csv':
+      return '.csv';
     case 'video/mp4':
       return '.mp4';
     case 'video/webm':
@@ -102,6 +111,12 @@ export interface PickedSnapMedia {
  * Prompts the user to capture a snap using their device camera (photo or video up to 30s).
  */
 export async function captureSnap(): Promise<PickedSnapMedia | null> {
+  if (Platform.OS !== 'web') {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      throw new Error('Camera permission is required to take a snap.');
+    }
+  }
   const result = await ImagePicker.launchCameraAsync({
     mediaTypes: ['images', 'videos'],
     videoMaxDuration: 30,
@@ -241,6 +256,12 @@ export function normalizeMimeType(fileName: string, rawMime?: string): string {
       return 'application/msword';
     case 'ppt':
       return 'application/vnd.ms-powerpoint';
+    case 'xlsx':
+      return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    case 'xls':
+      return 'application/vnd.ms-excel';
+    case 'csv':
+      return 'text/csv';
     case 'png':
       return 'image/png';
     case 'jpg':
@@ -275,6 +296,9 @@ export async function pickDocuments(): Promise<PickedDocument[]> {
       'application/vnd.openxmlformats-officedocument.presentationml.presentation',
       'application/msword',
       'application/vnd.ms-powerpoint',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-excel',
+      'text/csv',
     ],
     multiple: true,
     copyToCacheDirectory: true,
@@ -354,7 +378,7 @@ export async function uploadToStorage(
   contentType: string = 'image/jpeg',
   maxBytes: number = MAX_UPLOAD_BYTES.image,
   sizeBytes: number | null = null
-): Promise<{ key: string } | null> {
+): Promise<{ key: string; preview_keys?: string[]; page_count?: number | null } | null> {
   if (!uri || typeof uri !== 'string') return null;
 
   // If already an existing canonical storage key or storage URL, don't re-upload
@@ -431,7 +455,11 @@ export async function uploadToStorage(
     }
 
     const data = await res.json();
-    return { key: data.filename };
+    return {
+      key: data.filename,
+      ...(Array.isArray(data.preview_keys) ? { preview_keys: data.preview_keys } : {}),
+      ...(data.page_count !== undefined ? { page_count: data.page_count } : {}),
+    };
   } catch (err: any) {
     console.error("[upload] exception during upload:", err?.message || err);
     return null;

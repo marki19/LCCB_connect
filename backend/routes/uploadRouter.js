@@ -3,6 +3,7 @@ const router = express.Router();
 const { uploadFor, uploadConcurrencyGuard, respondToUploadError } = require("../middleware/upload");
 const { CATEGORIES } = require("../services/filePolicy");
 const { storeUpload } = require("../services/uploadService");
+const { generatePdfPreviews } = require("../services/pdfPreviewService");
 const auth = require("../middleware/auth");
 
 const UNVERIFIED_ALLOWED_CATEGORIES = new Set(["avatars", "covers"]);
@@ -55,11 +56,28 @@ router.post(
         buffer: req.file.buffer,
       });
 
+      let preview_keys = [];
+      let page_count = null;
+      if (
+        stored.contentType === "application/pdf" &&
+        (stored.category === "theses" || stored.category === "documents")
+      ) {
+        try {
+          const generated = await generatePdfPreviews(req.file.buffer, stored.key);
+          preview_keys = generated.previewKeys;
+          page_count = generated.pageCount;
+        } catch (previewErr) {
+          console.warn("[upload] PDF preview generation failed:", previewErr?.message || previewErr);
+        }
+      }
+
       return res.status(201).json({
         success: true,
         filename: stored.key,
         url: `/api/files/${stored.key}`,
         size: stored.size,
+        preview_keys,
+        page_count,
       });
     } catch (err) {
       if (respondToUploadError(res, err)) return;

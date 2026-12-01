@@ -27,6 +27,7 @@ import {
   Check,
   CheckCheck,
   Image as ImageIcon,
+  Paperclip,
 } from "lucide-react-native";
 import Avatar from "../Avatar";
 import { useAuth } from "../../contexts/AuthContext";
@@ -35,7 +36,8 @@ import { useTheme } from "../../contexts/ThemeContext";
 import { useFloatingChat } from "../../contexts/FloatingChatContext";
 import { useConversationRealtime } from "../../hooks/useConversationRealtime";
 import { RADIUS, SPACE } from "../../lib/tokens";
-import { pickImage } from "../../lib/upload";
+import { pickImage, pickDocuments, uploadToStorage, MAX_UPLOAD_BYTES } from "../../lib/upload";
+import { resolveFileUrl } from "../../lib/files";
 import {
   parseMessageContent,
   formatMediaMessage,
@@ -248,7 +250,7 @@ function FloatingChatInner({
   minimizedWidth,
   minimizedHeight,
 }: {
-  peer: { conversationId?: string; peerId: string; peerName?: string; avatarUrl?: string };
+  peer: { conversationId?: string; peerId: string; peerName?: string; avatarUrl?: string; initialDraft?: string };
   isMinimized: boolean;
   onClose: () => void;
   onToggleMinimize: () => void;
@@ -265,13 +267,19 @@ function FloatingChatInner({
   const { messages, pending, loading, peerTyping, send, sendMedia, notifyTyping } =
     useConversationRealtime(conversationId);
 
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(peer.initialDraft || "");
   const [sending, setSending] = useState(false);
   const [attachedImage, setAttachedImage] = useState<{ uri: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [lightboxData, setLightboxData] = useState<{ url: string; caption?: string } | null>(null);
   const scrollRef = useRef<any>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (peer.initialDraft) {
+      setDraft(peer.initialDraft);
+    }
+  }, [peer.peerId, peer.initialDraft]);
 
   const peerOnline = modeOf(peer.peerId) === "online";
 
@@ -292,6 +300,36 @@ function FloatingChatInner({
       }
     } catch (err) {
       console.error("Failed to pick image in floating chat:", err);
+    }
+  };
+
+  const handlePickDocument = async () => {
+    if (uploading || sending) return;
+    try {
+      const docs = await pickDocuments();
+      if (!docs || docs.length === 0) return;
+      const doc = docs[0];
+      if (doc.size && doc.size > MAX_UPLOAD_BYTES.document) {
+        Alert.alert("File too large", "Maximum document size is 25 MB.");
+        return;
+      }
+      setUploading(true);
+      const uploaded = await uploadToStorage(
+        doc.uri,
+        "documents",
+        `chat_${Date.now()}_${doc.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`,
+        doc.type || "application/pdf",
+        MAX_UPLOAD_BYTES.document
+      );
+      if (uploaded) {
+        const fileUrl = resolveFileUrl(uploaded.key) || uploaded.key;
+        await send(`📎 ${doc.name}\n${fileUrl}`);
+      }
+    } catch (err) {
+      console.error("Failed to send document in floating chat:", err);
+      Alert.alert("Upload failed", err instanceof Error ? err.message : "Could not upload document.");
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -607,6 +645,15 @@ function FloatingChatInner({
           accessibilityLabel="Attach photo"
         >
           <ImageIcon size={18} color={colors.inkSoft} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={handlePickDocument}
+          disabled={uploading || sending}
+          style={styles.attachBtn}
+          accessibilityLabel="Attach document (PDF, DOCX, XLSX, PPTX)"
+        >
+          <Paperclip size={17} color={colors.inkSoft} />
         </TouchableOpacity>
 
         <TextInput

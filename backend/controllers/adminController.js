@@ -18,6 +18,7 @@ const CONTENT_STATUSES = ["approved", "flagged", "hidden", "all"];
 const CANONICAL_ROLE = {
   guest: "guest",
   student: "student",
+  alumni: "alumni",
   faculty: "faculty",
   departmentadmin: "departmentAdmin",
   admin: "admin",

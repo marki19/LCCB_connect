@@ -216,7 +216,7 @@ export default function DesktopLeftRail() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={profile?.department_name || "Campus Community"}
-            onPress={() => router.push("/(tabs)/search")}
+            onPress={() => router.push(`/community/${profile?.department_id || "all"}` as any)}
             style={itemRowStyle()}
           >
             <View style={[styles.iconCircle, { backgroundColor: colors.surfaceSunken }]}>

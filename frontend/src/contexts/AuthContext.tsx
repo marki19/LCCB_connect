@@ -54,6 +54,8 @@ type Profile = {
   last_seen_visible?: boolean | null;
   note?: string | null;
   note_updated_at?: string | null;
+  note_visibility?: "public" | "friends" | "custom" | "private" | null;
+  note_audience?: string[];
   // Account sanctions (superadmin console). The API treats an expired
   // `suspended_until` as active, so the screen must check the date.
   suspended_at?: string | null;
@@ -152,9 +154,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const promise = (async () => {
-      setProfileStatus("loading");
+      setProfileStatus((prev) => (prev === "ready" ? "ready" : "loading"));
       try {
-        const data = await apiJson<Profile>(`/users/${userId}`);
+        let data: Profile;
+        try {
+          data = await apiJson<Profile>(`/users/${userId}`);
+        } catch (firstErr) {
+          const isTransient =
+            !(firstErr instanceof ApiError) || firstErr.status >= 500;
+          if (!isTransient) throw firstErr;
+          await new Promise((r) => setTimeout(r, 600));
+          data = await apiJson<Profile>(`/users/${userId}`);
+        }
         const role = data?.role?.toLowerCase().replace(/[-_]/g, "");
         if (
           role === "superadmin" ||
@@ -214,10 +225,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // Network or 5xx = transient — log for debugging, set null to retry
-      console.error("Network failure fetching profile:", e);
-      setProfile(null);
-      setProfileStatus("error");
+      // Network or 5xx = transient — warn without red LogBox spam and keep any loaded profile
+      console.warn("Transient failure fetching profile:", e);
+      setProfile((prev) => prev ?? null);
+      setProfileStatus((prev) => (prev === "ready" ? "ready" : "error"));
     }
     })().finally(() => {
       if (inFlightProfileRef.current?.userId === userId) {

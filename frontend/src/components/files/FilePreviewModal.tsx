@@ -32,6 +32,7 @@ import {
   AlertCircle,
 } from "lucide-react-native";
 import { AppImage } from "../AppImage";
+import InlineDocumentViewer from "./InlineDocumentViewer";
 import { resolveFileUrl } from "../../lib/files";
 import { useTheme } from "../../contexts/ThemeContext";
 import { RADIUS, SPACE } from "../../lib/tokens";
@@ -42,11 +43,18 @@ export interface FilePreviewItem {
   file_name: string;
   mime_type?: string | null;
   size_bytes?: number | null;
+  preview_keys?: string[];
+  page_count?: number | null;
 }
 
 interface FilePreviewModalProps {
   visible: boolean;
   file: FilePreviewItem | null;
+  postId?: string | number;
+  authorId?: string;
+  authorName?: string;
+  authorAvatarUrl?: string;
+  isOwner?: boolean;
   onClose: () => void;
 }
 
@@ -71,6 +79,11 @@ if (Platform.OS !== "web") {
 export default function FilePreviewModal({
   visible,
   file,
+  postId,
+  authorId,
+  authorName,
+  authorAvatarUrl,
+  isOwner = false,
   onClose,
 }: FilePreviewModalProps) {
   const { colors, isDark } = useTheme();
@@ -146,7 +159,33 @@ export default function FilePreviewModal({
       );
     }
 
-    // 2. PDF Viewer
+    // 2. Gated Document / PDF Viewer (uses InlineDocumentViewer when postId is present)
+    if (postId && !isImage) {
+      return (
+        <View style={{ flex: 1, padding: SPACE.x3 }}>
+          <InlineDocumentViewer
+            attachment={{
+              storage_key: file.storage_key || file.url || "",
+              file_name: fileName,
+              mime_type: mime || "application/pdf",
+              size_bytes: file.size_bytes,
+              url: file.url || undefined,
+              preview_keys: file.preview_keys,
+              page_count: file.page_count,
+            }}
+            postId={postId}
+            authorId={authorId}
+            authorName={authorName}
+            authorAvatarUrl={authorAvatarUrl}
+            isOwner={isOwner}
+            mode="fullscreen"
+            onCloseParent={onClose}
+          />
+        </View>
+      );
+    }
+
+    // 3. Fallback PDF Viewer (non-post / standalone URLs)
     if (isPdf) {
       if (Platform.OS === "web") {
         return (
@@ -350,17 +389,6 @@ export default function FilePreviewModal({
 
             {/* Header Actions */}
             <View style={styles.headerRight}>
-              {rawUrl && (
-                <TouchableOpacity
-                  onPress={handleOpenExternal}
-                  style={[styles.iconButton, { backgroundColor: colors.surfaceSunken }]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Download or open externally"
-                >
-                  <Download size={18} color={colors.textSecondary} />
-                </TouchableOpacity>
-              )}
-
               <TouchableOpacity
                 onPress={onClose}
                 style={[styles.iconButton, { backgroundColor: colors.surfaceSunken }]}

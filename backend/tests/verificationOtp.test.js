@@ -411,7 +411,12 @@ describe("GET /api/verification/mine", () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.role, null);
     assert.equal(res.body.fields, null);
-    assert.deepEqual(res.body.selectable_roles, ["student", "faculty", "departmentAdmin"]);
+    assert.deepEqual(res.body.selectable_roles, [
+      "student",
+      "alumni",
+      "faculty",
+      "departmentAdmin",
+    ]);
   });
 
   it("previews the form shape for a role it is considering", async () => {
@@ -466,19 +471,23 @@ describe("GET /api/verification/queue", () => {
     assert.equal(model.listQueue.calls[0][0].departmentId, DEPT_A);
   });
 
-  it("an admin sees department-admin requests campus-wide", async () => {
+  it("an admin sees department-admin and alumni requests campus-wide", async () => {
     const res = await queueFor("admin");
 
     assert.equal(res.status, 200);
-    assert.deepEqual(model.listQueue.calls[0][0].roles, ["departmentAdmin"]);
+    assert.deepEqual(model.listQueue.calls[0][0].roles, ["departmentAdmin", "alumni"]);
     assert.equal(model.listQueue.calls[0][0].departmentId, null);
   });
 
-  it("a superadmin sees admin and department-admin requests", async () => {
+  it("a superadmin sees admin, department-admin, and alumni requests", async () => {
     const res = await queueFor("superadmin");
 
     assert.equal(res.status, 200);
-    assert.deepEqual(model.listQueue.calls[0][0].roles, ["admin", "departmentAdmin"]);
+    assert.deepEqual(model.listQueue.calls[0][0].roles, [
+      "admin",
+      "departmentAdmin",
+      "alumni",
+    ]);
   });
 
   it("403s a department admin with no department assigned", async () => {
@@ -527,6 +536,46 @@ describe("POST /api/verification/:id/approve", () => {
     assert.equal(res.status, 200);
     assert.equal(model.approve.calls.length, 1);
     assert.equal(notify.notifyUser.calls[0][0].type, "verification_approved");
+  });
+
+  it("lets an admin approve an alumnus, campus-wide", async () => {
+    profile = baseProfile({ role: "admin", department_id: null });
+    const alumniRequest = () =>
+      pendingRequest({
+        role: "alumni",
+        department_id: null,
+        course_id: null,
+        year_level: null,
+        student_id: "2018-12345",
+      });
+    model.getById.setImpl(async () => alumniRequest());
+    model.approve.setImpl(async () => ({ ...alumniRequest(), status: "approved" }));
+
+    const res = await request(app)
+      .post(`/api/verification/${REQUEST_ID}/approve`)
+      .set(AUTH);
+
+    assert.equal(res.status, 200);
+    assert.equal(model.approve.calls.length, 1);
+  });
+
+  it("403s a department admin approving an alumnus", async () => {
+    profile = baseProfile({ role: "departmentAdmin", department_id: DEPT_A });
+    model.getById.setImpl(async () =>
+      pendingRequest({
+        role: "alumni",
+        department_id: null,
+        course_id: null,
+        year_level: null,
+      })
+    );
+
+    const res = await request(app)
+      .post(`/api/verification/${REQUEST_ID}/approve`)
+      .set(AUTH);
+
+    assert.equal(res.status, 403);
+    assert.equal(model.approve.calls.length, 0);
   });
 
   it("409s when the catalog has moved on", async () => {

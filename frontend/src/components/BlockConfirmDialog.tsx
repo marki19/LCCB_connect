@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Alert, Platform } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, Alert, Platform, Modal, Pressable } from "react-native";
 import { UserX, Check, Undo2 } from "lucide-react-native";
 import { useTheme } from "../contexts/ThemeContext";
 import { useToast } from "../contexts/ToastContext";
@@ -190,23 +190,38 @@ export default function BlockConfirmDialog({
     : `This will block ${targetUserName}. They won't see your posts, and you won't see theirs. You also won't be able to message each other.`;
 
   return (
-    <TouchableOpacity
-      style={styles.overlay}
-      onPress={onClose}
-      accessible={false}
-      accessibilityRole="button"
-      accessibilityLabel="Close block dialog"
+    <Modal
+      visible={isOpen}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
     >
-      <TouchableOpacity
-        ref={containerRef}
-        style={[styles.container, { elevation: 20 }]}
-        onPress={() => {}}
-        accessible={false}
-        accessibilityViewIsModal
-        accessibilityRole="dialog"
-        accessibilityLabel={isBlocked ? "Unblock user confirmation" : "Block user confirmation"}
-        importantForAccessibility="yes"
+      <Pressable
+        style={[
+          styles.overlay,
+          Platform.OS === "web" ? { justifyContent: "center", alignItems: "center", padding: SPACE.x4 } : undefined,
+        ]}
+        onPress={(e) => {
+          e.stopPropagation?.();
+          onClose();
+        }}
+        accessibilityLabel="Close block dialog"
       >
+        <View
+          ref={containerRef}
+          onStartShouldSetResponder={() => true}
+          {...(Platform.OS === "web" ? ({ onClick: (e: any) => e.stopPropagation() } as any) : {})}
+          style={[
+            styles.container,
+            { elevation: 20 },
+            Platform.OS === "web"
+              ? { width: "100%", maxWidth: 420, borderRadius: RADIUS.xl }
+              : undefined,
+          ]}
+          accessibilityViewIsModal
+          accessibilityRole="dialog"
+          accessibilityLabel={isBlocked ? "Unblock user confirmation" : "Block user confirmation"}
+        >
         <View
           style={[
             styles.iconWrapper,
@@ -254,7 +269,8 @@ export default function BlockConfirmDialog({
             </Text>
           </TouchableOpacity>
         </View>
-      </TouchableOpacity>
-    </TouchableOpacity>
+        </View>
+      </Pressable>
+    </Modal>
   );
 }

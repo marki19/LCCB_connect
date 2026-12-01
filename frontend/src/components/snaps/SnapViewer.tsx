@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Animated,
   ActivityIndicator,
+  Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { X, Heart, Eye, Trash2, MessageCircle } from "lucide-react-native";
@@ -266,11 +267,40 @@ export default function SnapViewer({
                 onEnd={handleNext}
               />
             ) : (
-              <AppImage
-                source={mediaUrl}
-                style={styles.mediaImage}
-                contentFit="contain"
-              />
+              <>
+                <AppImage
+                  source={mediaUrl}
+                  style={[
+                    {
+                      position: "absolute",
+                      top: 0,
+                      right: 0,
+                      bottom: 0,
+                      left: 0,
+                      transform: [{ scale: 1.15 }],
+                    },
+                    Platform.OS === "web" ? ({ filter: "blur(28px) brightness(0.55)" } as any) : undefined,
+                  ]}
+                  contentFit="cover"
+                  blurRadius={Platform.OS === "web" ? undefined : 28}
+                />
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                    left: 0,
+                    backgroundColor: "rgba(0, 0, 0, 0.25)",
+                  }}
+                />
+                <AppImage
+                  source={mediaUrl}
+                  style={styles.mediaImage}
+                  contentFit="contain"
+                />
+              </>
             )
           ) : (
             <View style={styles.loaderWrap}>

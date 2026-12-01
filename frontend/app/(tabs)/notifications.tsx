@@ -20,6 +20,7 @@ import {
 } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useTheme } from "../../src/contexts/ThemeContext";
+import Avatar from "../../src/components/Avatar";
 import { useNotifications } from "../../src/contexts/NotificationsContext";
 import { RADIUS, SPACE, TYPE } from "../../src/lib/tokens";
 import {
@@ -267,20 +268,7 @@ export default function NotificationsScreen() {
                 >
                   {/* Avatar with type badge */}
                   <View style={{ position: "relative" }}>
-                    <View
-                      style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 22,
-                        backgroundColor: palette.bg,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Text style={{ fontSize: 14, fontWeight: "700", color: palette.fg }}>
-                        {initials}
-                      </Text>
-                    </View>
+                    <Avatar name={actorName} avatarUrl={item.actor?.avatar_url} size={44} />
                     <View
                       style={{
                         position: "absolute",
