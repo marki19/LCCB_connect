@@ -203,6 +203,27 @@ const deleteSnap = async (req, res, next) => {
   }
 };
 
+const getArchivedSnaps = async (req, res, next) => {
+  try {
+    const rows = await snapModel.getArchivedSnapsByAuthor(req.user.id);
+    res.json({ snaps: rows });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const restoreSnap = async (req, res, next) => {
+  try {
+    const restored = await snapModel.restoreOwnSnap(req.params.id, req.user.id);
+    if (!restored) {
+      return res.status(404).json({ error: "Archived snap not found" });
+    }
+    res.json({ message: "Snap restored", snap: restored });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createSnap,
   getRail,
@@ -212,6 +233,8 @@ module.exports = {
   react,
   unreact,
   deleteSnap,
+  getArchivedSnaps,
+  restoreSnap,
   listComments,
   createComment,
 };

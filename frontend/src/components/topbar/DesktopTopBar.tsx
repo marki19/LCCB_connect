@@ -38,7 +38,14 @@ import { useTheme } from "../../contexts/ThemeContext";
 import { useFeedFilter, type FeedCategory } from "../../contexts/FeedFilterContext";
 import { RADIUS, SPACE, TYPE, elevation } from "../../lib/tokens";
 import { getSearchSuggestions, apiJson } from "../../lib/api";
-import { onMessage, onConversation, onUnreadRefresh } from "../../lib/realtime";
+import { onMessage, onConversation, onUnreadRefresh, emitHomeRefresh } from "../../lib/realtime";
+import {
+  HomeNavIcon,
+  WebsitesNavIcon,
+  ThesisNavIcon,
+  ProjectsNavIcon,
+  DiscussionsNavIcon,
+} from "../icons/NavIcons";
 import Avatar from "../Avatar";
 import HoverLabel from "../ui/HoverLabel";
 import MenuPopover from "./MenuPopover";
@@ -50,11 +57,11 @@ import { TOP_BAR_HEIGHT } from "./constants";
 export type PopoverType = "menu" | "chats" | "notifications" | "account" | null;
 
 const CATEGORY_TABS = [
-  { id: "all", label: "All Posts", Icon: Home },
-  { id: "websites", label: "Websites", Icon: Globe },
-  { id: "theses", label: "Thesis", Icon: BookOpen },
-  { id: "projects", label: "Projects", Icon: FolderGit2 },
-  { id: "discussions", label: "Discussions", Icon: MessageSquare },
+  { id: "all", label: "All Posts", Icon: HomeNavIcon },
+  { id: "websites", label: "Websites", Icon: WebsitesNavIcon },
+  { id: "theses", label: "Thesis", Icon: ThesisNavIcon },
+  { id: "projects", label: "Projects", Icon: ProjectsNavIcon },
+  { id: "discussions", label: "Discussions", Icon: DiscussionsNavIcon },
 ] as const;
 
 interface DesktopTopBarProps {
@@ -250,7 +257,10 @@ export default function DesktopTopBar({
         {/* ── LEFT: Logo + Search ── */}
         <View style={styles.left}>
           <Pressable
-            onPress={() => router.push("/(tabs)/")}
+            onPress={() => {
+              emitHomeRefresh();
+              router.push("/(tabs)/");
+            }}
             style={({ pressed, hovered }: any) => [
               styles.brand,
               {
@@ -390,7 +400,10 @@ export default function DesktopTopBar({
               label={label}
               Icon={Icon}
               active={activeCategory === id}
-              onPress={() => setCategory(id as FeedCategory)}
+              onPress={() => {
+                setCategory(id as FeedCategory);
+                if (id === "all") emitHomeRefresh();
+              }}
               colors={colors}
             />
           ))}

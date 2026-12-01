@@ -174,6 +174,12 @@ export async function setPresenceMode(mode: PresenceMode) {
   await trackPresence();
 }
 
+/** Untrack presence immediately (e.g. app backgrounded or tab closing). */
+export async function untrackPresence() {
+  if (!presenceChannel) return;
+  await presenceChannel.untrack().catch(() => undefined);
+}
+
 // ---- lifecycle -------------------------------------------------------------
 
 /**
@@ -248,11 +254,13 @@ export async function startRealtime(
     )
     .subscribe((raw) => emitStatus(mapStatus(raw)));
 
+  const emitPresence = () => emit(listeners.presence, getPresenceState());
+
   presenceChannel = supabase
     .channel(PRESENCE_TOPIC, { config: { private: true, presence: { key: userId } } })
-    .on("presence", { event: "sync" }, () => {
-      emit(listeners.presence, getPresenceState());
-    })
+    .on("presence", { event: "sync" }, emitPresence)
+    .on("presence", { event: "join" }, emitPresence)
+    .on("presence", { event: "leave" }, emitPresence)
     .subscribe(async (raw) => {
       if (raw === "SUBSCRIBED") await trackPresence();
     });
@@ -265,8 +273,11 @@ export async function stopRealtime() {
   }
   conversationChannels.clear();
 
+  if (presenceChannel) {
+    await presenceChannel.untrack().catch(() => undefined);
+    await supabase.removeChannel(presenceChannel).catch(() => undefined);
+  }
   if (dbChannel) await supabase.removeChannel(dbChannel).catch(() => undefined);
-  if (presenceChannel) await supabase.removeChannel(presenceChannel).catch(() => undefined);
 
   dbChannel = null;
   presenceChannel = null;
@@ -330,4 +341,23 @@ export async function sendTyping(conversationId: string, typing: boolean) {
       payload: { user_id: currentUserId, typing },
     })
     .catch(() => undefined);
+}
+
+const homeRefreshListeners = new Set<() => void>();
+
+export function emitHomeRefresh() {
+  for (const fn of homeRefreshListeners) {
+    try {
+      fn();
+    } catch {
+      // ignore listener error
+    }
+  }
+}
+
+export function onHomeRefresh(fn: () => void) {
+  homeRefreshListeners.add(fn);
+  return () => {
+    homeRefreshListeners.delete(fn);
+  };
 }

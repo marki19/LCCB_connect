@@ -212,7 +212,7 @@ describe("GET /api/files/:category/:filename", () => {
 
   test("returns 404 to a caller who does not own the thesis", async () => {
     asUser("other-user-id");
-    query.setImpl(async () => ({ rows: [{ uploader_id: "owner-user-id" }] }));
+    query.setImpl(async () => ({ rows: [{ allowed: false }] }));
 
     const res = await request(app)
       .get("/api/files/theses/9f83ab24e10c71a39bd5.pdf")
@@ -223,7 +223,7 @@ describe("GET /api/files/:category/:filename", () => {
 
   test("redirects the owner with a non-cacheable response", async () => {
     asUser("owner-user-id");
-    query.setImpl(async () => ({ rows: [{ uploader_id: "owner-user-id" }] }));
+    query.setImpl(async () => ({ rows: [{ allowed: true }] }));
 
     const res = await request(app)
       .get("/api/files/theses/9f83ab24e10c71a39bd5.pdf")

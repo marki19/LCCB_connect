@@ -14,13 +14,19 @@ import { apiJson } from "./api";
 export type VerificationRole =
   | "user"
   | "student"
+  | "alumni"
   | "faculty"
   | "departmentAdmin"
   | "admin"
   | "superadmin";
 
 /** The roles a new account may choose during onboarding. */
-export type SelectableRole = "student" | "faculty" | "departmentAdmin" | "admin";
+export type SelectableRole =
+  | "student"
+  | "alumni"
+  | "faculty"
+  | "departmentAdmin"
+  | "admin";
 
 /** Which fields a role's form carries. Mirrors `ROLE_FIELDS` on the server. */
 export interface VerificationFields {
@@ -129,17 +135,33 @@ export function buildFieldDefs(
 
   // Student ID / Staff ID — label and pattern depend on role
   const isStudent = role === "student";
+  const isAlumni = role === "alumni";
   const isStaff = role === "faculty" || role === "departmentAdmin";
+
+  // Alumni prove the student ID they last held, so they use the student shape.
+  const usesStudentId = isStudent || isAlumni;
 
   defs.push({
     key: "student_id",
-    label: isStudent ? "Student ID" : isStaff ? "School ID" : "ID number",
-    placeholder: isStudent ? "2023-12345" : isStaff ? "ADM-00123" : "ADM-00123",
+    label: isStudent
+      ? "Student ID"
+      : isAlumni
+        ? "Student ID (last used)"
+        : isStaff
+          ? "School ID"
+          : "ID number",
+    placeholder: isStudent
+      ? "2023-12345"
+      : isAlumni
+        ? "2018-12345"
+        : isStaff
+          ? "ADM-00123"
+          : "ADM-00123",
     required: true,
-    pattern: isStudent
+    pattern: usesStudentId
       ? /^[A-Za-z0-9-]{4,20}$/
       : /^[A-Z]{2,4}-\d{4,8}$/,
-    patternHint: isStudent
+    patternHint: usesStudentId
       ? "4–20 letters, numbers, or hyphens"
       : "Format like ADM-00123",
     autoCapitalize: "characters",

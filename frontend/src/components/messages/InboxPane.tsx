@@ -27,12 +27,25 @@ import {
 import Avatar from "../Avatar";
 import PeerPicker from "../PeerPicker";
 import QuickSnapComposer from "../snaps/QuickSnapComposer";
-import Modal from "../ui/Modal";
+import NoteComposer from "../profile/NoteComposer";
 import Button, { IconButton } from "../ui/Button";
 import { ListRowSkeleton } from "../ui/SkeletonLoaders";
 import { usePresence } from "../../contexts/PresenceContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useAuth } from "../../contexts/AuthContext";
+
+function formatLastSeenShort(iso?: string | null): string | null {
+  if (!iso) return null;
+  const ts = new Date(iso).getTime();
+  if (!Number.isFinite(ts)) return null;
+  const mins = Math.max(1, Math.floor((Date.now() - ts) / 60_000));
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h`;
+  const days = Math.floor(hrs / 24);
+  if (days <= 7) return `${days}d`;
+  return null;
+}
 import { useToast } from "../../contexts/ToastContext";
 import { onConversation, onMessage } from "../../lib/realtime";
 import {
@@ -111,55 +124,10 @@ const handleTabChange = (value: string) => {
   const [snapComposerOpen, setSnapComposerOpen] = useState(false);
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [userNote, setUserNote] = useState<string | null>(profile?.note ?? null);
-  const [noteDraft, setNoteDraft] = useState(profile?.note ?? "");
-  const [savingNote, setSavingNote] = useState(false);
 
   useEffect(() => {
     setUserNote(profile?.note ?? null);
-    setNoteDraft(profile?.note ?? "");
   }, [profile?.note]);
-
-  const handleCloseNoteModal = useCallback(() => {
-    if (!savingNote) setNoteModalOpen(false);
-  }, [savingNote]);
-
-  const handleSaveNote = async () => {
-    const clean = noteDraft.trim();
-    if (!clean && !userNote) return;
-    setSavingNote(true);
-    try {
-      if (clean.length === 0) {
-        await deleteNote();
-        setUserNote(null);
-        setNoteDraft("");
-        showToast({ message: "Note removed", tone: "info" });
-      } else {
-        await updateNote(clean);
-        setUserNote(clean);
-        showToast({ message: "Note shared!", tone: "success" });
-      }
-      setNoteModalOpen(false);
-    } catch (err: any) {
-      showToast({ message: err?.message || "Failed to update note", tone: "error" });
-    } finally {
-      setSavingNote(false);
-    }
-  };
-
-  const handleDeleteNote = async () => {
-    setSavingNote(true);
-    try {
-      await deleteNote();
-      setUserNote(null);
-      setNoteDraft("");
-      showToast({ message: "Note deleted", tone: "info" });
-      setNoteModalOpen(false);
-    } catch (err: any) {
-      showToast({ message: err?.message || "Failed to delete note", tone: "error" });
-    } finally {
-      setSavingNote(false);
-    }
-  };
 
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -351,10 +319,7 @@ const handleTabChange = (value: string) => {
         <View style={styles.snapItem}>
           {/* Note speech bubble perched above avatar */}
           <Pressable
-            onPress={() => {
-              setNoteDraft(userNote || "");
-              setNoteModalOpen(true);
-            }}
+            onPress={() => setNoteModalOpen(true)}
             accessibilityRole="button"
             accessibilityLabel={userNote ? `Your note: ${userNote}` : "Share a note"}
             style={({ pressed, hovered }: any) => [
@@ -408,7 +373,9 @@ const handleTabChange = (value: string) => {
 
         {/* Friends' snaps and active status */}
         {activeRailPeers.map((peer) => {
-          const isOnline = modeOf(peer.id) === "online";
+          const peerMode = modeOf(peer.id);
+          const isOnline = Boolean(peerMode);
+          const lastSeenLabel = isOnline ? null : formatLastSeenShort(peer.last_seen_at);
           const firstName = (peer.full_name || peer.username || "Friend").split(" ")[0];
           const hasNote = Boolean(peer.note && peer.note.trim().length > 0);
 
@@ -474,7 +441,7 @@ const handleTabChange = (value: string) => {
                       },
                     ]}
                   />
-                ) : (
+                ) : lastSeenLabel ? (
                   <View
                     style={[
                       styles.elapsedBadge,
@@ -485,10 +452,10 @@ const handleTabChange = (value: string) => {
                     ]}
                   >
                     <Text style={{ fontSize: 9, fontWeight: "700", color: colors.presenceOnline }}>
-                      12m
+                      {lastSeenLabel}
                     </Text>
                   </View>
-                )}
+                ) : null}
               </View>
               <Text numberOfLines={1} style={[styles.snapName, { color: colors.ink, fontWeight: "600" }]}>
                 {firstName}
@@ -503,7 +470,7 @@ const handleTabChange = (value: string) => {
   const renderChat = (item: Conversation) => {
     const peer = item.peer;
     const active = activeId === item.id;
-    const isOnline = peer ? modeOf(peer.id) === "online" : false;
+    const isOnline = peer ? Boolean(modeOf(peer.id)) : false;
     const hasUnread = item.unread > 0;
     const isFromMe = item.last_message?.sender_id === profile?.id;
     const previewBody = formatMessagePreview(item.last_message?.body);
@@ -594,7 +561,7 @@ const handleTabChange = (value: string) => {
   const renderRequest = (item: Conversation, kind: "received" | "sent") => {
     const peer = item.peer;
     const active = activeId === item.id;
-    const isOnline = peer ? modeOf(peer.id) === "online" : false;
+    const isOnline = peer ? Boolean(modeOf(peer.id)) : false;
     const lastMsg = formatMessagePreview(item.last_message?.body);
 
     return (
@@ -847,94 +814,14 @@ const handleTabChange = (value: string) => {
         onClose={() => setSnapComposerOpen(false)}
       />
 
-      {/* Note Editor Modal */}
-      <Modal visible={noteModalOpen} onClose={handleCloseNoteModal} maxWidth={420} sheetOnMobile={false}>
-        <View style={styles.noteModalCard}>
-          <View style={styles.noteModalHeader}>
-            <Text style={[styles.noteModalTitle, { color: colors.ink }]}>
-              {userNote ? "Edit Note" : "Share a Thought"}
-            </Text>
-            <Pressable
-              onPress={handleCloseNoteModal}
-              disabled={savingNote}
-              style={({ pressed, hovered }: any) => [
-                styles.closeBtn,
-                {
-                  backgroundColor: colors.surfaceSunken,
-                  opacity: pressed ? 0.7 : hovered ? 0.9 : 1,
-                },
-              ]}
-            >
-              <X size={16} color={colors.ink} />
-            </Pressable>
-          </View>
-
-          <Text style={[styles.noteModalSubtitle, { color: colors.inkSoft }]}>
-            Notes appear as a speech bubble above your avatar in messages and on your profile.
-          </Text>
-
-          <View style={[styles.inputContainer, { borderColor: colors.border, backgroundColor: colors.surfaceSunken }]}>
-            <TextInput
-              value={noteDraft}
-              onChangeText={setNoteDraft}
-              placeholder="Share a thought..."
-              placeholderTextColor={colors.inkFaint}
-              maxLength={60}
-              autoFocus
-              returnKeyType="send"
-              onSubmitEditing={handleSaveNote}
-              style={[
-                styles.textInput,
-                {
-                  color: colors.ink,
-                  outlineStyle: "none" as any,
-                },
-              ]}
-            />
-            <Text style={[styles.charCount, { color: colors.inkFaint }]}>
-              {noteDraft.length}/60
-            </Text>
-          </View>
-
-          <View style={styles.noteModalActions}>
-            {userNote ? (
-              <Pressable
-                onPress={handleDeleteNote}
-                disabled={savingNote}
-                style={({ pressed, hovered }: any) => [
-                  styles.deleteBtn,
-                  {
-                    borderColor: colors.destructive + "40",
-                    backgroundColor: colors.destructive + "12",
-                    opacity: pressed ? 0.7 : hovered ? 0.9 : 1,
-                  },
-                ]}
-              >
-                <Trash2 size={15} color={colors.destructive} />
-                <Text style={[styles.deleteBtnText, { color: colors.destructive }]}>
-                  Clear
-                </Text>
-              </Pressable>
-            ) : null}
-
-            <View style={{ flex: 1 }} />
-
-            <Button
-              label="Cancel"
-              variant="ghost"
-              onPress={handleCloseNoteModal}
-              disabled={savingNote}
-            />
-            <Button
-              label={savingNote ? "Saving..." : "Share"}
-              variant="primary"
-              loading={savingNote}
-              onPress={handleSaveNote}
-              disabled={savingNote || (!userNote && noteDraft.trim().length === 0)}
-            />
-          </View>
-        </View>
-      </Modal>
+      <NoteComposer
+        visible={noteModalOpen}
+        initialNote={userNote}
+        initialVisibility={profile?.note_visibility}
+        initialAudience={profile?.note_audience}
+        onClose={() => setNoteModalOpen(false)}
+        onSaved={(newNote) => setUserNote(newNote)}
+      />
     </View>
   );
 }

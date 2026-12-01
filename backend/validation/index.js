@@ -66,6 +66,7 @@ const previewMetadataSchema = z
     siteName: z.string().max(200).nullable().optional(),
     site_name: z.string().max(200).nullable().optional(),
     url: HttpUrl,
+    links: z.array(HttpUrl).max(5).optional(),
   })
   .strict()
   .nullable()
@@ -102,6 +103,9 @@ const AttachmentMime = z.enum([
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   "application/msword",
   "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-excel",
+  "text/csv",
   "application/octet-stream",
 ]);
 
@@ -112,6 +116,9 @@ const normalizeAttachmentMime = (mime, fileName) => {
   if (ext === "pptx") return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
   if (ext === "doc") return "application/msword";
   if (ext === "ppt") return "application/vnd.ms-powerpoint";
+  if (ext === "xlsx") return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  if (ext === "xls") return "application/vnd.ms-excel";
+  if (ext === "csv") return "text/csv";
   if (ext === "png") return "image/png";
   if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
   if (ext === "webp") return "image/webp";
@@ -133,6 +140,8 @@ const attachmentSchema = z.preprocess(
       mime_type: AttachmentMime,
       size_bytes: z.number().int().min(0).nullable().optional(),
       sort_order: z.number().int().min(0).optional(),
+      preview_keys: z.array(z.string().trim().min(1).max(255)).max(10).optional(),
+      page_count: z.number().int().min(0).nullable().optional(),
     })
     .strict()
     .superRefine((data, ctx) => {
@@ -587,6 +596,8 @@ const presenceSchema = z.object({ mode: z.enum(presenceModes) }).strict();
 const noteSchema = z
   .object({
     note: z.string().trim().max(60).nullable().optional(),
+    visibility: z.enum(["public", "friends", "custom", "private"]).optional(),
+    audience: z.array(z.string().min(1)).max(200).optional(),
   })
   .strict();
 
@@ -656,6 +667,7 @@ const friendRequestSchema = z.object({ addressee_id: requiredUuid() }).strict();
 const CanonicalRole = z.enum([
   "user",
   "student",
+  "alumni",
   "faculty",
   "departmentAdmin",
   "admin",

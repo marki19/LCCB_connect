@@ -208,7 +208,10 @@ export default function InlineCommentsDrawer({
             onSubmitEditing={handleSubmit}
           />
           <TouchableOpacity
-            onPress={handleSubmit}
+            onPress={(e) => {
+              e?.stopPropagation?.();
+              handleSubmit();
+            }}
             disabled={!commentText.trim() || submitting}
             style={[
               styles.sendBtn,

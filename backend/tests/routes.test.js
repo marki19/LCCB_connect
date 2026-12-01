@@ -841,7 +841,12 @@ describe("reposts", () => {
     const res = await request(app).post("/api/posts/p1/repost").set(AUTH);
 
     assert.equal(res.status, 409);
-    assert.deepEqual(res.body, { error: "Already reposted this post" });
+    // `code` is part of the contract: RepostDialog branches on it to tell a
+    // duplicate repost from a disabled-reposts rejection.
+    assert.deepEqual(res.body, {
+      error: "Already reposted this post",
+      code: "ALREADY_REPOSTED",
+    });
   });
 
   it("returns 403 when the author disabled reposts", async () => {

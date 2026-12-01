@@ -14,14 +14,17 @@ const { ACTIONS } = auditService;
 /**
  * Identity verification.
  *
- * Every role proves who they are against their school account, but the evidence
- * differs: students supply a full academic identity, staff supply employment
- * details, and campus admins supply only name/ID/birthdate. `verificationPolicy`
- * owns that table; this controller only enforces it.
+ * Every role proves who they are with an emailed code plus a reviewer, but the
+ * evidence differs: students supply a full academic identity, staff supply
+ * employment details, campus admins supply only name/ID/birthdate, and alumni
+ * prove the student record they held. `verificationPolicy` owns that table; this
+ * controller only enforces it.
  *
  * The emailed code is the first gate and the reviewer is the second. Neither
- * replaces the other: the code proves control of the school mailbox, the reviewer
- * proves the ID belongs to that person.
+ * replaces the other: the code proves control of the mailbox on the account, the
+ * reviewer proves the ID belongs to that person. For alumni — who sign up with a
+ * personal address — the reviewer is the real gate, which is why an alumni
+ * request never routes to a department admin.
  */
 
 // ---- shared helpers ---------------------------------------------------------

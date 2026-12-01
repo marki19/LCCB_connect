@@ -8,6 +8,7 @@ import {
   Pressable,
   Platform,
   useWindowDimensions,
+  ActivityIndicator,
 } from "react-native";
 import {
   BookOpen,
@@ -37,7 +38,29 @@ import { useTheme } from "../../src/contexts/ThemeContext";
 import { useSettingsSidebar } from "../../src/contexts/SettingsSidebarContext";
 import { useFocusEffect, useRouter } from "expo-router";
 import { apiFetch, apiJson } from "../../src/lib/api";
-import { onUnreadRefresh } from "../../src/lib/realtime";
+import { onUnreadRefresh, onHomeRefresh } from "../../src/lib/realtime";
+
+function rankFeedPosts<T extends { rawDate?: number; pinned?: boolean; likes?: number; comments?: number; repost_count?: number }>(
+  items: T[]
+): T[] {
+  const now = Date.now();
+  const pinned = items.filter((i) => Boolean(i.pinned)).sort((a, b) => (b.rawDate ?? 0) - (a.rawDate ?? 0));
+  const rest = items
+    .filter((i) => !i.pinned)
+    .map((item) => {
+      const ageHours = Math.max(0, (now - (item.rawDate ?? now)) / 3_600_000);
+      const recency = 1 / (1 + ageHours / 18);
+      const engagement = Math.min(
+        0.35,
+        ((item.likes ?? 0) + (item.comments ?? 0) * 2 + (item.repost_count ?? 0) * 2.5) * 0.03
+      );
+      const score = recency * 0.65 + engagement + Math.random() * 0.85;
+      return { item, score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.item);
+  return [...pinned, ...rest];
+}
 import {
   elevation,
   focusRing,
@@ -100,6 +123,82 @@ const FEED_VIEWABILITY_CONFIG = {
   itemVisiblePercentThreshold: 20,
 };
 
+function mapFeedRow(row: any) {
+  const authorName = row.author?.full_name || "Unknown Author";
+  const baseItem: any = {
+    id: row.id,
+    author: {
+      id: row.author_id,
+      name: authorName,
+      initials: getInitials(authorName),
+      avatarColor: "#BFDBFE",
+      avatarUrl: resolveFileUrl(row.author?.avatar_url),
+      course: row.author?.department_name || "—",
+      yearLevel: row.author?.year_level || "—",
+    },
+    title: row.title || "",
+    description: row.content || row.description || "",
+    content: row.content || undefined,
+    type: row.type || "text",
+    tags: row.technologies || row.tags || [],
+    previewUrl: row.github_url || row.preview_url,
+    imageUrl: resolveFileUrl(row.image_url) || undefined,
+    image_urls: resolveFileUrls(row.image_urls || (row.image_url ? [row.image_url] : [])),
+    preview_metadata: row.preview_metadata || null,
+    likes: row.likes || 0,
+    comments: row.comments || 0,
+    createdAt: row.created_at && !Number.isNaN(new Date(row.created_at).getTime())
+      ? new Date(row.created_at).toLocaleDateString()
+      : "Just now",
+    rawDate: row.created_at && !Number.isNaN(new Date(row.created_at).getTime())
+      ? new Date(row.created_at).getTime()
+      : Date.now(),
+    isLiked: Boolean(row.is_liked),
+    visibility: row.visibility,
+    repost_count: row.repost_count || 0,
+    allow_reposts: row.allow_reposts !== false,
+    edited_at: row.edited_at || null,
+    deleted_at: row.deleted_at || null,
+    kind: row.kind || "post",
+    author_department_id: row.author_department_id || null,
+    author_course_id: row.author_course_id || null,
+    repository_type: row.repository_type || null,
+    repository_category: row.repository_category || null,
+    live_url: row.live_url || null,
+    attachments: Array.isArray(row.attachments)
+      ? row.attachments.map((att: any) => ({
+          ...att,
+          url: resolveFileUrl(att.url || att.storage_key),
+        }))
+      : [],
+    mentions: Array.isArray(row.mentions) ? row.mentions : [],
+  };
+
+  if (row.kind === "repost" && row.repost) {
+    const reposterName = row.reposter?.full_name || authorName;
+    const repostTs = row.repost.created_at && !Number.isNaN(new Date(row.repost.created_at).getTime())
+      ? new Date(row.repost.created_at).getTime()
+      : baseItem.rawDate;
+    baseItem.rawDate = repostTs;
+    baseItem.repost = {
+      id: row.repost.id,
+      caption: row.repost.caption || undefined,
+      created_at: row.repost.created_at,
+      reposter: {
+        id: row.reposter?.id || row.author_id,
+        name: reposterName,
+        initials: getInitials(reposterName),
+        avatarColor: "#BFDBFE",
+        avatarUrl: resolveFileUrl(row.reposter?.avatar_url),
+        course: row.reposter?.department_name || "—",
+        yearLevel: row.reposter?.year_level || "—",
+      },
+    };
+  }
+
+  return baseItem;
+}
+
 export default function HomeScreen() {
   const router = useRouter();
   const { profile, refreshProfile } = useAuth();
@@ -111,6 +210,8 @@ export default function HomeScreen() {
   const isWideWeb = Platform.OS === "web" && width >= 1600;
 
   const [posts, setPosts] = useState<any[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [activePeers, setActivePeers] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -205,87 +306,19 @@ export default function HomeScreen() {
       let postFailed = false;
 
       try {
-        const res = await apiFetch("/posts");
+        const res = await apiFetch("/posts?limit=15");
         if (res.ok) {
           const data = await res.json();
           const list = Array.isArray(data) ? data : (Array.isArray(data?.posts) ? data.posts : []);
-          postItems = list.map((row: any) => {
-            const authorName = row.author?.full_name || "Unknown Author";
-            const baseItem: any = {
-              id: row.id,
-              author: {
-                id: row.author_id,
-                name: authorName,
-                initials: getInitials(authorName),
-                avatarColor: "#BFDBFE",
-                avatarUrl: resolveFileUrl(row.author?.avatar_url),
-                course: row.author?.department_name || "—",
-                yearLevel: row.author?.year_level || "—",
-              },
-              title: row.title || "",
-              description: row.content || row.description || "",
-              content: row.content || undefined,
-              type: row.type || "text",
-              tags: row.technologies || row.tags || [],
-              previewUrl: row.github_url || row.preview_url,
-              imageUrl: resolveFileUrl(row.image_url) || undefined,
-              image_urls: resolveFileUrls(row.image_urls || (row.image_url ? [row.image_url] : [])),
-              preview_metadata: row.preview_metadata || null,
-              likes: row.likes || 0,
-              comments: row.comments || 0,
-              createdAt: row.created_at && !Number.isNaN(new Date(row.created_at).getTime())
-                ? new Date(row.created_at).toLocaleDateString()
-                : "Just now",
-              rawDate: row.created_at && !Number.isNaN(new Date(row.created_at).getTime())
-                ? new Date(row.created_at).getTime()
-                : Date.now(),
-              isLiked: Boolean(row.is_liked),
-              visibility: row.visibility,
-              repost_count: row.repost_count || 0,
-              allow_reposts: row.allow_reposts !== false,
-              edited_at: row.edited_at || null,
-              deleted_at: row.deleted_at || null,
-              kind: row.kind || "post",
-              author_department_id: row.author_department_id || null,
-              author_course_id: row.author_course_id || null,
-              repository_type: row.repository_type || null,
-              repository_category: row.repository_category || null,
-              live_url: row.live_url || null,
-              attachments: Array.isArray(row.attachments)
-                ? row.attachments.map((att: any) => ({
-                    ...att,
-                    url: resolveFileUrl(att.url || att.storage_key),
-                  }))
-                : [],
-              mentions: Array.isArray(row.mentions) ? row.mentions : [],
-            };
-
-            // Handle reposts: backend returns kind="repost" with embedded original + reposter info
-            if (row.kind === "repost" && row.repost) {
-              const reposterName = row.reposter?.full_name || authorName;
-              baseItem.repost = {
-                id: row.repost.id,
-                caption: row.repost.caption || undefined,
-                created_at: row.repost.created_at,
-                reposter: {
-                  id: row.reposter?.id || row.author_id,
-                  name: reposterName,
-                  initials: getInitials(reposterName),
-                  avatarColor: "#BFDBFE",
-                  avatarUrl: resolveFileUrl(row.reposter?.avatar_url),
-                  course: row.reposter?.department_name || "—",
-                  yearLevel: row.reposter?.year_level || "—",
-                },
-              };
-            }
-
-            return baseItem;
-          });
+          postItems = list.map(mapFeedRow);
+          setNextCursor(data?.next_cursor ?? null);
         } else {
           postFailed = true;
+          setNextCursor(null);
         }
       } catch (err) {
         postFailed = true;
+        setNextCursor(null);
         console.error("Failed to load posts from SQL backend:", err);
       }
 
@@ -293,7 +326,7 @@ export default function HomeScreen() {
       setError("We couldn't reach the campus feed. Check your connection and try again.");
     }
 
-    let unified = postItems.sort((a, b) => b.rawDate - a.rawDate);
+    let unified = rankFeedPosts(postItems);
 
     if (filter && filter !== "all") {
       unified = unified.filter((item) => matchesFeedFilter(item, filter));
@@ -303,6 +336,43 @@ export default function HomeScreen() {
     setLoading(false);
     loadedRef.current = true;
   }, [filter]);
+
+  const loadMoreFeed = useCallback(async () => {
+    if (!nextCursor || loadingMore || loading) return;
+    setLoadingMore(true);
+    try {
+      const res = await apiFetch(`/posts?limit=15&cursor=${encodeURIComponent(nextCursor)}`);
+      if (!res.ok) {
+        setNextCursor(null);
+        return;
+      }
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : (Array.isArray(data?.posts) ? data.posts : []);
+      let nextItems = list.map(mapFeedRow);
+      if (filter && filter !== "all") {
+        nextItems = nextItems.filter((item: any) => matchesFeedFilter(item, filter));
+      }
+      setNextCursor(data?.next_cursor ?? null);
+      if (nextItems.length > 0) {
+        setPosts((prev) => {
+          const seen = new Set(
+            prev.map((p) => (p.kind === "repost" && p.repost?.id ? `repost-${p.repost.id}` : `post-${p.id}`))
+          );
+          const fresh = nextItems.filter((item: any) => {
+            const k = item.kind === "repost" && item.repost?.id ? `repost-${item.repost.id}` : `post-${item.id}`;
+            if (seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          });
+          return [...prev, ...rankFeedPosts(fresh)];
+        });
+      }
+    } catch (err) {
+      console.error("Failed to load more posts:", err);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [nextCursor, loadingMore, loading, filter]);
 
   const isVerifiedUser =
     profile?.verification_status === "verified" ||
@@ -330,6 +400,15 @@ export default function HomeScreen() {
     await Promise.all([fetchUnifiedFeed(), fetchActivePeers(), fetchUnreadCount(), fetchSnapRail()]);
     setRefreshing(false);
   }, [fetchUnifiedFeed, fetchActivePeers, fetchUnreadCount, fetchSnapRail]);
+
+  const flatListRef = useRef<FlatList<any>>(null);
+
+  useEffect(() => {
+    return onHomeRefresh(() => {
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+      void onRefresh();
+    });
+  }, [onRefresh]);
 
   const emptyCopy = FILTER_COPY[filter];
 
@@ -410,8 +489,13 @@ export default function HomeScreen() {
           }}
         >
           <FlatList
+            ref={flatListRef}
             data={posts}
-            keyExtractor={(item) => String(item.id)}
+            keyExtractor={(item, idx) =>
+              item.kind === "repost" && (item.repost as any)?.id
+                ? `repost-${(item.repost as any).id}`
+                : `post-${item.id}-${idx}`
+            }
             removeClippedSubviews={Platform.OS === "android"}
             initialNumToRender={5}
             maxToRenderPerBatch={5}
@@ -419,6 +503,21 @@ export default function HomeScreen() {
             updateCellsBatchingPeriod={50}
             onViewableItemsChanged={handleViewableItemsChanged}
             viewabilityConfig={FEED_VIEWABILITY_CONFIG}
+            onEndReached={() => void loadMoreFeed()}
+            onEndReachedThreshold={0.4}
+            ListFooterComponent={
+              loadingMore ? (
+                <View style={{ paddingVertical: SPACE.x5, alignItems: "center" }}>
+                  <ActivityIndicator size="small" color={colors.action} />
+                </View>
+              ) : !nextCursor && posts.length > 0 ? (
+                <View style={{ paddingVertical: SPACE.x5, alignItems: "center" }}>
+                  <Text style={{ ...TYPE.caption, color: colors.textTertiary }}>
+                    You&apos;re all caught up
+                  </Text>
+                </View>
+              ) : undefined
+            }
             renderItem={({ item, index }) => {
               const showSuggestions =
                 !isGuest &&

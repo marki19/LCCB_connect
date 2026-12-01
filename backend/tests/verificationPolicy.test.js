@@ -38,6 +38,14 @@ describe("form shape per role", () => {
     });
   });
 
+  it("alumni prove the student record they held, not the current catalog", () => {
+    assert.deepEqual(policy.fieldsFor("alumni"), {
+      department: false,
+      course: false,
+      yearLevel: false,
+    });
+  });
+
   it("superadmins never verify", () => {
     assert.equal(policy.fieldsFor("superadmin"), null);
   });
@@ -76,9 +84,10 @@ describe("approval matrix", () => {
       requestDepartmentId: requestDept,
     });
 
-  it("a superadmin decides admin and department-admin requests", () => {
+  it("a superadmin decides admin, department-admin, and alumni requests", () => {
     assert.equal(review("superadmin", "admin"), true);
     assert.equal(review("superadmin", "departmentAdmin", { requestDept: DEPT_B }), true);
+    assert.equal(review("superadmin", "alumni", { requestDept: DEPT_B }), true);
   });
 
   it("a superadmin does not decide student or faculty requests", () => {
@@ -87,9 +96,17 @@ describe("approval matrix", () => {
     }
   });
 
-  it("an admin decides department-admin requests, in any department", () => {
+  it("an admin decides department-admin and alumni requests, in any department", () => {
     assert.equal(review("admin", "departmentAdmin"), true);
     assert.equal(review("admin", "departmentAdmin", { requestDept: DEPT_B }), true);
+    assert.equal(review("admin", "alumni"), true);
+    assert.equal(review("admin", "alumni", { requestDept: null }), true);
+  });
+
+  it("a department admin never decides an alumni request", () => {
+    // Alumni have no department, so there is no queue to scope them to.
+    assert.equal(review("departmentAdmin", "alumni", { requestDept: null }), false);
+    assert.equal(review("departmentAdmin", "alumni"), false);
   });
 
   it("one admin never decides another admin's request", () => {
@@ -151,6 +168,13 @@ describe("reviewer fan-out", () => {
       departmentRoles: [],
     });
   });
+
+  it("alumni requests go to campus admins, never to a department", () => {
+    assert.deepEqual(policy.reviewersForRequest("alumni"), {
+      campusRoles: ["superadmin", "admin"],
+      departmentRoles: [],
+    });
+  });
 });
 
 describe("snapshot keeps only what the role proves", () => {
@@ -173,6 +197,17 @@ describe("snapshot keeps only what the role proves", () => {
 
   it("drops the whole catalog for an admin", () => {
     const { snapshot } = controller.snapshotFor("admin", body);
+    assert.equal(snapshot.department_id, null);
+    assert.equal(snapshot.course_id, null);
+    assert.equal(snapshot.year_level, null);
+  });
+
+  it("drops the whole catalog for an alumnus, keeping name/ID/birthdate", () => {
+    const { snapshot } = controller.snapshotFor("alumni", body);
+    assert.equal(snapshot.role, "alumni");
+    assert.equal(snapshot.full_name, body.full_name);
+    assert.equal(snapshot.student_id, body.student_id);
+    assert.equal(snapshot.birthdate, body.birthdate);
     assert.equal(snapshot.department_id, null);
     assert.equal(snapshot.course_id, null);
     assert.equal(snapshot.year_level, null);
@@ -219,6 +254,17 @@ describe("identity completeness follows the role", () => {
       true
     );
   });
+
+  it("an alumnus is complete with only name and ID", () => {
+    assert.equal(
+      controller.identityComplete({
+        role: "alumni",
+        full_name: "Ana",
+        student_id: "2018-12345",
+      }),
+      true
+    );
+  });
 });
 
 describe("choosing a role", () => {
@@ -229,20 +275,33 @@ describe("choosing a role", () => {
   });
 
   it("a granted role is already chosen", () => {
-    for (const role of ["student", "faculty", "departmentAdmin", "admin", "superadmin"]) {
+    for (const role of [
+      "student",
+      "alumni",
+      "faculty",
+      "departmentAdmin",
+      "admin",
+      "superadmin",
+    ]) {
       assert.equal(policy.needsRoleChoice(role), false, role);
     }
   });
 
-  it("offers exactly the three self-selectable roles, never admin or superadmin", () => {
+  it("offers exactly the self-selectable roles, never admin or superadmin", () => {
     assert.deepEqual(policy.SELECTABLE_ROLES, [
       "student",
+      "alumni",
       "faculty",
       "departmentAdmin",
     ]);
+    assert.equal(policy.isSelectable("alumni"), true);
     assert.equal(policy.isSelectable("admin"), false);
     assert.equal(policy.isSelectable("superadmin"), false);
     assert.equal(policy.isSelectable("intern"), false);
+  });
+
+  it("a 'user' account with a personal mailbox can pick alumni", () => {
+    assert.deepEqual(policy.resolveRequestRole("user", "alumni"), { role: "alumni" });
   });
 
   it("a 'user' account files the request under the role it picked", () => {

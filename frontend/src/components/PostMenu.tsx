@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Alert, Platform, useWindowDimensions } from "react-native";
-import { Trash2, Flag, UserX, Share2, Settings, Edit3, Bookmark } from "lucide-react-native";
+import { View, Text, TouchableOpacity, StyleSheet, Alert, Platform, useWindowDimensions, Modal, Pressable } from "react-native";
+import { Trash2, Flag, UserX, Share2, Settings, Edit3, Bookmark, EyeOff } from "lucide-react-native";
 import { useTheme } from "../contexts/ThemeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { RADIUS, SPACE, elevation } from "../lib/tokens";
@@ -16,6 +16,8 @@ interface PostMenuProps {
   onReport: () => void;
   onBlock: () => void;
   onSave?: () => void;
+  onAdminHide?: () => void;
+  onAdminDelete?: () => void;
   isSaved?: boolean;
   /** Anchor position from trigger element */
   anchorX?: number;
@@ -116,6 +118,8 @@ export default function PostMenu({
   onReport,
   onBlock,
   onSave,
+  onAdminHide,
+  onAdminDelete,
   isSaved,
   anchorX = 0,
   anchorY = 0,
@@ -307,21 +311,30 @@ export default function PostMenu({
   );
 
   return (
-    <TouchableOpacity
-      style={styles.backdrop}
-      onPress={handleBackdropPress}
-      accessible={false}
-      accessibilityRole="button"
-      accessibilityLabel="Close menu"
+    <Modal
+      visible
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
     >
-      <View
-        ref={menuRef}
-        style={[styles.container, menuStyle]}
-        accessibilityViewIsModal
-        accessibilityRole="menu"
-        accessibilityLabel={isOwner ? "Your post options" : "Post options"}
-        importantForAccessibility="yes"
+      <Pressable
+        style={styles.backdrop}
+        onPress={(e) => {
+          e.stopPropagation?.();
+          handleBackdropPress();
+        }}
+        accessibilityLabel="Close menu"
       >
+        <View
+          ref={menuRef}
+          onStartShouldSetResponder={() => true}
+          {...(Platform.OS === "web" ? ({ onClick: (e: any) => e.stopPropagation() } as any) : {})}
+          style={[styles.container, menuStyle]}
+          accessibilityViewIsModal
+          accessibilityRole="menu"
+          accessibilityLabel={isOwner ? "Your post options" : "Post options"}
+          importantForAccessibility="yes"
+        >
         {/* Arrow indicator */}
         {arrowPosition !== "none" && (
           <View
@@ -341,28 +354,12 @@ export default function PostMenu({
             <>
               <View style={styles.section}>
                 <Text style={styles.sectionLabel} accessible={false} accessibilityElementsHidden={true} importantForAccessibility="no-hide-descendants">Your Post</Text>
-                {onSave && (
-                  renderMenuItem(
-                    <Bookmark size={16} color={isSaved ? colors.brand : colors.action} />,
-                    isSaved ? "Remove from Saved" : "Save Post",
-                    () => { onClose(); onSave?.(); },
-                    { selected: Boolean(isSaved), accessibilityHint: isSaved ? "Removes post from your saved items" : "Saves post to your bookmarks" }
-                  )
-                )}
                 {onEdit && (
                   renderMenuItem(
                     <Edit3 size={16} color={colors.action} />,
                     "Edit Post",
                     () => { onClose(); onEdit?.(); },
                     { accessibilityHint: "Opens the post editor" }
-                  )
-                )}
-                {onRepost && (
-                  renderMenuItem(
-                    <Share2 size={16} color={colors.action} strokeWidth={2} />,
-                    "Repost",
-                    () => { onClose(); handleRepost(); },
-                    { accessibilityHint: "Share this post to your feed with optional caption" }
                   )
                 )}
                 <TouchableOpacity
@@ -395,38 +392,6 @@ export default function PostMenu({
           {!isOwner && (
             <>
               <View style={styles.section}>
-                <Text style={styles.sectionLabel} accessible={false} accessibilityElementsHidden={true} importantForAccessibility="no-hide-descendants">Actions</Text>
-                {onSave && (
-                  renderMenuItem(
-                    <Bookmark size={16} color={isSaved ? colors.brand : colors.action} />,
-                    isSaved ? "Remove from Saved" : "Save Post",
-                    () => { onClose(); onSave?.(); },
-                    { selected: Boolean(isSaved), accessibilityHint: isSaved ? "Removes post from your saved items" : "Saves post to your bookmarks" }
-                  )
-                )}
-                {onRepost && (
-                  renderMenuItem(
-                    <Share2 size={16} color={colors.action} strokeWidth={2} />,
-                    "Repost",
-                    () => { onClose(); handleRepost(); },
-                    { accessibilityHint: "Share this post to your feed with optional caption" }
-                  )
-                )}
-                <TouchableOpacity
-                  style={styles.item}
-                  onPress={handleShare}
-                  activeOpacity={0.7}
-                  accessibilityRole="menuitem"
-                  accessibilityLabel="Share"
-                  accessibilityHint="Share this post via system share sheet"
-                  hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-                >
-                  <View style={{ width: 24, alignItems: "center", justifyContent: "center" }}>
-                    <Share2 size={16} color={colors.textSecondary} strokeWidth={2} />
-                  </View>
-                  <Text style={styles.itemText}>Share</Text>
-                </TouchableOpacity>
-                <View style={styles.divider} accessible={false} accessibilityElementsHidden={true} importantForAccessibility="no-hide-descendants" />
                 {onReport && (
                   renderMenuItem(
                     <Flag size={16} color={colors.warning} />,
@@ -443,11 +408,34 @@ export default function PostMenu({
                     { destructive: true, accessibilityHint: `Blocks ${post.author.name} - they won't see your posts and you won't see theirs` }
                   )
                 )}
+                {(onAdminHide || onAdminDelete) && (
+                  <>
+                    <View style={styles.divider} accessible={false} accessibilityElementsHidden={true} importantForAccessibility="no-hide-descendants" />
+                    <Text style={styles.sectionLabel} accessible={false} accessibilityElementsHidden={true} importantForAccessibility="no-hide-descendants">Moderation</Text>
+                    {onAdminHide && (
+                      renderMenuItem(
+                        <EyeOff size={16} color={colors.warning} />,
+                        "Hide Post (Admin)",
+                        () => { onClose(); onAdminHide(); },
+                        { accessibilityHint: "Hides this post from the feed" }
+                      )
+                    )}
+                    {onAdminDelete && (
+                      renderMenuItem(
+                        <Trash2 size={16} color={colors.destructive} />,
+                        "Delete Post (Admin)",
+                        () => { onClose(); onAdminDelete(); },
+                        { destructive: true, accessibilityHint: "Permanently deletes this post as superadmin" }
+                      )
+                    )}
+                  </>
+                )}
               </View>
             </>
           )}
         </View>
       </View>
-    </TouchableOpacity>
+    </Pressable>
+    </Modal>
   );
 }

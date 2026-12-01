@@ -94,15 +94,17 @@ export function ProfileSkeleton() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfacePage }}>
-      <Skeleton width="100%" height={140} radius={0} />
-      <View style={{ paddingHorizontal: SPACE.x4, marginTop: -36, gap: SPACE.x3 }}>
-        <Skeleton width={80} height={80} radius={40} />
-        <Skeleton width="48%" height={18} radius={6} />
-        <Skeleton width="32%" height={12} radius={6} />
-        <Skeleton width="85%" height={12} radius={6} />
-      </View>
-      <View style={{ marginTop: SPACE.x5 }}>
-        <FeedSkeletonList count={2} />
+      <View style={{ flex: 1, width: "100%", maxWidth: 960, alignSelf: "center" }}>
+        <Skeleton width="100%" height={180} radius={0} />
+        <View style={{ paddingHorizontal: SPACE.x4, marginTop: -40, gap: SPACE.x3 }}>
+          <Skeleton width={92} height={92} radius={46} />
+          <Skeleton width="42%" height={20} radius={6} />
+          <Skeleton width="28%" height={12} radius={6} />
+          <Skeleton width="78%" height={12} radius={6} />
+        </View>
+        <View style={{ marginTop: SPACE.x5 }}>
+          <FeedSkeletonList count={2} />
+        </View>
       </View>
     </View>
   );

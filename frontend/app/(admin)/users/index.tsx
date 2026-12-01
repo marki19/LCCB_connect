@@ -35,6 +35,7 @@ const ROLE_OPTIONS = [
   { value: "", label: "All roles" },
   { value: "guest", label: "Guest" },
   { value: "student", label: "Student" },
+  { value: "alumni", label: "Alumni" },
   { value: "faculty", label: "Faculty" },
   { value: "departmentAdmin", label: "Dept. admin" },
   { value: "admin", label: "Admin" },
@@ -49,6 +50,8 @@ const STATUS_OPTIONS = [
 
 function getRoleBadgeStyle(role: string | null, colors: ThemeTokens) {
   switch (role) {
+    case "alumni":
+      return { bg: colors.successSurface, text: colors.successText };
     case "faculty":
       return { bg: colors.infoSurface, text: colors.infoText };
     case "departmentAdmin":

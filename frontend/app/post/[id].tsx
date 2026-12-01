@@ -35,6 +35,7 @@ import {
 } from "lucide-react-native";
 import Avatar from "../../src/components/Avatar";
 import { AppImage } from "../../src/components/AppImage";
+import RepostDialog from "../../src/components/RepostDialog";
 import { resolveFileUrl } from "../../src/lib/files";
 import type { Post } from "../../src/types";
 import { useAuth } from "../../src/contexts/AuthContext";
@@ -45,7 +46,11 @@ import {
   deletePost,
   updateComment,
   deleteComment,
+  savePost,
+  unsavePost,
 } from "../../src/lib/api";
+import { emitHomeRefresh } from "../../src/lib/realtime";
+import PostActionBar from "../../src/components/PostActionBar";
 import { safeBack } from "../../src/lib/navigation";
 import Button, { IconButton } from "../../src/components/ui/Button";
 import Card from "../../src/components/ui/Card";
@@ -53,6 +58,7 @@ import Modal from "../../src/components/ui/Modal";
 import EmptyState from "../../src/components/admin/EmptyState";
 import { PostImageGallery } from "../../src/components/PostImageGallery";
 import AttachmentStrip from "../../src/components/AttachmentStrip";
+import WebPreviewCarousel, { isPreviewableAttachment } from "../../src/components/WebPreviewCarousel";
 import RichText from "../../src/components/mentions/RichText";
 import MentionInput from "../../src/components/mentions/MentionInput";
 import type { MentionToken } from "../../src/lib/mentions";
@@ -97,7 +103,7 @@ function getInitials(name?: string | null) {
 }
 
 export default function PostDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, slide } = useLocalSearchParams<{ id: string; slide?: string }>();
   const router = useRouter();
   const { profile } = useAuth();
   const { colors, isDark } = useTheme();
@@ -113,6 +119,8 @@ export default function PostDetailScreen() {
 
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
+  const [isSaved, setIsSaved] = useState(false);
+  const [repostCount, setRepostCount] = useState(0);
   const [commentText, setCommentText] = useState("");
   const [commentMentions, setCommentMentions] = useState<MentionToken[]>([]);
   const [comments, setComments] = useState<any[]>([]);
@@ -127,6 +135,7 @@ export default function PostDetailScreen() {
   const [deletingComment, setDeletingComment] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [composerFocused, setComposerFocused] = useState(false);
+  const [repostDialogOpen, setRepostDialogOpen] = useState(false);
 
   const inputRef = useRef<any>(null);
   const scaleAnim = useMemo(() => new Animated.Value(1), []);
@@ -152,6 +161,7 @@ export default function PostDetailScreen() {
                 id: postData.author_id,
                 name: authorName,
                 initials: getInitials(authorName),
+                avatarUrl: resolveFileUrl(postData.author?.avatar_url),
                 course: postData.author?.department_name || "—",
                 yearLevel: postData.author?.year_level || "—",
               },
@@ -167,13 +177,24 @@ export default function PostDetailScreen() {
               comments: postData.comments || 0,
               createdAt: new Date(postData.created_at).toLocaleDateString(),
               isLiked: Boolean(postData.is_liked),
+              is_saved: Boolean(postData.is_saved),
+              repost_count: postData.repost_count || 0,
+              allow_reposts: postData.allow_reposts !== false,
               visibility: postData.visibility,
+              attachments: Array.isArray(postData.attachments)
+                ? postData.attachments.map((att: any) => ({
+                    ...att,
+                    url: resolveFileUrl(att.url || att.storage_key),
+                  }))
+                : [],
               mentions: Array.isArray(postData.mentions) ? postData.mentions : [],
             });
 
             setImageUrls(initialUrls);
             setLikeCount(postData.likes || 0);
             setLiked(Boolean(postData.is_liked));
+            setIsSaved(Boolean(postData.is_saved));
+            setRepostCount(postData.repost_count || 0);
           }
         }
 
@@ -207,6 +228,24 @@ export default function PostDetailScreen() {
 
     if (id) fetchDetails();
   }, [id]);
+
+  const handleToggleSave = async () => {
+    if (isGuest || !profile?.id) {
+      setNotice("Please sign in with your institutional account to save posts.");
+      return;
+    }
+    const nextSaved = !isSaved;
+    setIsSaved(nextSaved);
+    try {
+      if (nextSaved) {
+        await savePost(String(post.id));
+      } else {
+        await unsavePost(String(post.id));
+      }
+    } catch {
+      setIsSaved(!nextSaved);
+    }
+  };
 
   const handleLike = async () => {
     if (!profile?.id || isGuest) {
@@ -268,7 +307,15 @@ export default function PostDetailScreen() {
         // Revert optimistic comment
         setComments((prev) => prev.filter((c) => c.id !== tempId));
         setCommentText(text); // restore input text
-        if (res.status === 403) {
+        if (errorData.code === "mention_not_allowed") {
+          const rejectedList = errorData.rejected_users || [];
+          const names = rejectedList.map((u: any) => `@${u.username}`).filter(Boolean).join(", ");
+          setNotice(
+            names
+              ? `${names} can't be mentioned on a public post. Remove the mention to post this comment.`
+              : "One or more mentioned users can't be mentioned on a public post."
+          );
+        } else if (res.status === 403) {
           setNotice("You cannot comment yet. Your account must be verified or your profile completed.");
         } else {
           setNotice(errorData.error || `Failed to post comment (${res.status})`);
@@ -320,6 +367,16 @@ export default function PostDetailScreen() {
       );
       cancelEditComment();
     } catch (e: any) {
+      if (e?.code === "mention_not_allowed") {
+        const rejectedList = e.rejected_users || e.data?.rejected_users || [];
+        const names = rejectedList.map((u: any) => `@${u.username}`).filter(Boolean).join(", ");
+        setNotice(
+          names
+            ? `${names} can't be mentioned on a public post. Remove the mention to save this comment.`
+            : "One or more mentioned users can't be mentioned on a public post."
+        );
+        return;
+      }
       setNotice(e.message || "Failed to update comment");
     }
   };
@@ -626,95 +683,38 @@ export default function PostDetailScreen() {
           </View>
         ) : null}
 
-        {/* Link / Metadata Card */}
-        {post.preview_metadata ? (
-          <Pressable
-            onPress={() => {
-              const target = post.preview_metadata?.url || post.previewUrl;
-              if (target) Linking.openURL(target);
-            }}
-            accessibilityRole="link"
-            accessibilityLabel={`Open ${post.preview_metadata.siteName || post.preview_metadata.url}`}
-            style={({ pressed }) => ({
-              marginBottom: SPACE.x4,
-              backgroundColor: colors.surfaceSunken,
-              borderRadius: RADIUS.lg,
-              borderWidth: 1,
-              borderColor: colors.line,
-              overflow: "hidden",
-              opacity: pressed ? 0.85 : 1,
-            })}
-          >
-            {post.preview_metadata.image ? (
-              <AppImage
-                source={{ uri: post.preview_metadata.image }}
-                style={{ width: "100%", height: 160, backgroundColor: colors.surfaceSunken }}
-                contentFit="cover"
-              />
-            ) : null}
-            <View style={{ padding: SPACE.x3 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
-                <ExternalLink size={13} color={colors.brand} />
-                <Text
-                  numberOfLines={1}
-                  style={{ ...TYPE.caption, color: colors.brand, fontWeight: "700", marginLeft: 6, flex: 1 }}
-                >
-                  {post.preview_metadata.siteName || post.preview_metadata.url}
-                </Text>
-              </View>
-              {post.preview_metadata.title ? (
-                <Text
-                  numberOfLines={2}
-                  style={{ ...TYPE.bodyStrong, fontWeight: "700", color: colors.ink, marginBottom: 4 }}
-                >
-                  {post.preview_metadata.title}
-                </Text>
-              ) : null}
-            </View>
-          </Pressable>
-        ) : post.previewUrl ? (
-          <Pressable
-            onPress={() => Linking.openURL(post.previewUrl!)}
-            accessibilityRole="link"
-            accessibilityLabel="Open live project"
-            style={({ pressed }) => ({
-              marginBottom: SPACE.x4,
-              backgroundColor: colors.brandWash,
-              borderRadius: RADIUS.lg,
-              borderWidth: 1,
-              borderColor: colors.line,
-              padding: SPACE.x3,
-              flexDirection: "row",
-              alignItems: "center",
-              opacity: pressed ? 0.85 : 1,
-            })}
-          >
-            <View
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: RADIUS.md,
-                backgroundColor: colors.panel,
-                alignItems: "center",
-                justifyContent: "center",
-                marginRight: SPACE.x3,
-              }}
-            >
-              <ExternalLink size={16} color={colors.brand} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ ...TYPE.caption, fontWeight: "700", color: colors.brand }}>
-                View project link
-              </Text>
-              <Text numberOfLines={1} style={{ ...TYPE.caption, color: colors.inkFaint, marginTop: 1 }}>
-                {post.previewUrl}
-              </Text>
-            </View>
-          </Pressable>
+        {/* Live Website / Web App & Previewable Document Carousel (mobile only; desktop renders in left theatre) */}
+        {!isDesktop && (post.preview_metadata || post.previewUrl || post.live_url || (post.attachments && post.attachments.length > 0)) ? (
+          <WebPreviewCarousel
+            primaryUrl={post.previewUrl}
+            liveUrl={post.live_url}
+            metadata={post.preview_metadata}
+            attachments={post.attachments}
+            postId={post.id}
+            authorId={post.author?.id}
+            authorName={post.author?.name}
+            authorAvatarUrl={post.author?.avatarUrl}
+            isOwner={Boolean(profile?.id && profile.id === post.author?.id)}
+            viewerMode="expanded"
+            initialSlideKey={slide ?? null}
+            embedHeight={460}
+            style={{ marginBottom: SPACE.x4 }}
+          />
         ) : null}
 
-        {/* Document Attachments */}
-        <AttachmentStrip attachments={post.attachments} />
+        {/* Non-previewable Document Attachments (mobile only; desktop renders in left theatre) */}
+        {!isDesktop && (
+          <AttachmentStrip
+            attachments={post.attachments}
+            postId={post.id}
+            authorId={post.author?.id}
+            authorName={post.author?.name}
+            authorAvatarUrl={post.author?.avatarUrl}
+            isOwner={Boolean(profile?.id && profile.id === post.author?.id)}
+            mode="expanded"
+            excludePreviewable
+          />
+        )}
 
         {/* Engagement Stats Bar */}
         <View
@@ -752,86 +752,29 @@ export default function PostDetailScreen() {
           </Text>
         </View>
 
-        {/* Action Buttons: Like, Comment, Share */}
+        {/* Action Buttons: Heart/Like, Comment, Repost, Save, Share */}
         <View
           style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-around",
-            paddingVertical: 2,
             borderBottomWidth: 1,
             borderColor: colors.line,
             marginBottom: SPACE.x4,
           }}
         >
-          <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-            <Pressable
-              onPress={handleLike}
-              accessibilityRole="button"
-              accessibilityLabel={liked ? "Unlike post" : "Like post"}
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: SPACE.x2,
-                paddingVertical: SPACE.x2,
-                paddingHorizontal: SPACE.x3,
-                opacity: pressed ? 0.7 : 1,
-              })}
-            >
-              <Heart
-                size={18}
-                color={liked ? colors.destructive : colors.inkSoft}
-                fill={liked ? colors.destructive : "transparent"}
-                strokeWidth={2}
-              />
-              <Text
-                style={{
-                  ...TYPE.caption,
-                  color: liked ? colors.destructive : colors.inkSoft,
-                  fontWeight: "600",
-                }}
-              >
-                Like
-              </Text>
-            </Pressable>
-          </Animated.View>
-
-          <Pressable
-            onPress={() => inputRef.current?.focus()}
-            accessibilityRole="button"
-            accessibilityLabel="Write a comment"
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              gap: SPACE.x2,
-              paddingVertical: SPACE.x2,
-              paddingHorizontal: SPACE.x3,
-              opacity: pressed ? 0.7 : 1,
-            })}
-          >
-            <MessageCircle size={18} color={colors.inkSoft} strokeWidth={2} />
-            <Text style={{ ...TYPE.caption, color: colors.inkSoft, fontWeight: "600" }}>
-              Comment
-            </Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Share post"
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              gap: SPACE.x2,
-              paddingVertical: SPACE.x2,
-              paddingHorizontal: SPACE.x3,
-              opacity: pressed ? 0.7 : 1,
-            })}
-          >
-            <Share2 size={18} color={colors.inkSoft} strokeWidth={2} />
-            <Text style={{ ...TYPE.caption, color: colors.inkSoft, fontWeight: "600" }}>
-              Share
-            </Text>
-          </Pressable>
+          <PostActionBar
+            postId={post.id}
+            postTitle={post.title || post.author?.name}
+            liked={liked}
+            likeCount={likeCount}
+            commentsCount={comments.length}
+            repostCount={repostCount}
+            isSaved={isSaved}
+            allowReposts={post.allow_reposts !== false}
+            scaleAnim={scaleAnim}
+            onLike={handleLike}
+            onToggleComments={() => inputRef.current?.focus()}
+            onRepostPress={() => setRepostDialogOpen(true)}
+            onToggleSave={handleToggleSave}
+          />
         </View>
 
         {/* Comments Stream */}
@@ -904,6 +847,7 @@ export default function PostDetailScreen() {
                             onChangeText={setEditingText}
                             onMentionsChange={setEditCommentMentions}
                             knownMentions={editCommentMentions}
+                            visibility={post?.visibility || "public"}
                             multiline
                             autoFocus
                             placeholder="Edit your comment…"
@@ -1076,6 +1020,7 @@ export default function PostDetailScreen() {
               onChangeText={setCommentText}
               onMentionsChange={setCommentMentions}
               knownMentions={commentMentions}
+              visibility={post?.visibility || "public"}
               placeholder="Write a comment…"
               placeholderTextColor={colors.inkFaint}
               onFocus={() => setComposerFocused(true)}
@@ -1178,54 +1123,12 @@ export default function PostDetailScreen() {
     </>
   );
 
-  // ─── DESKTOP LAYOUT (Clean Centered Modal for Text, Split Theatre for Media) ───
+  // ─── DESKTOP LAYOUT (Expanded 2-Column Split Theatre for ALL Post Types) ───
   if (isDesktop) {
-    if (mediaList.length === 0) {
-      return (
-        <View
-          style={{
-            position: Platform.OS === "web" ? ("fixed" as any) : "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.72)",
-            justifyContent: "center",
-            alignItems: "center",
-            zIndex: 1200,
-          }}
-        >
-          {/* Backdrop click to dismiss */}
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => safeBack("/(tabs)")}
-            accessibilityLabel="Dismiss modal"
-          />
-
-          {/* Centered Post Dialog Card */}
-          <View
-            style={{
-              width: "92%",
-              maxWidth: 680,
-              maxHeight: "90%",
-              height: 720,
-              backgroundColor: colors.panel,
-              borderRadius: RADIUS.xl,
-              borderWidth: 1,
-              borderColor: colors.line,
-              overflow: "hidden",
-              display: "flex",
-              flexDirection: "column",
-              ...elevation("lg", colors),
-            }}
-          >
-            {renderSidebar({ showCloseBtn: true })}
-          </View>
-
-          {renderModals()}
-        </View>
-      );
-    }
+    const hasWebPreview = Boolean(post.preview_metadata || post.previewUrl || post.live_url);
+    const hasDocAttachments = Array.isArray(post.attachments) && post.attachments.some((a: any) => !a.mime_type?.startsWith("image/"));
+    const hasPreviewableDocs = Array.isArray(post.attachments) && post.attachments.some(isPreviewableAttachment);
+    const hasAnyCarouselSlide = mediaList.length > 0 || hasWebPreview || hasPreviewableDocs;
 
     return (
       <View
@@ -1237,7 +1140,7 @@ export default function PostDetailScreen() {
           overflow: "hidden",
         }}
       >
-        {/* Left Theatre Canvas (Full height dark background with centered media) */}
+        {/* Left Theatre Canvas (Images, Website Carousel, Document Viewer, or Discussion Card) */}
         <View
           style={{
             flex: 1,
@@ -1269,90 +1172,70 @@ export default function PostDetailScreen() {
             <X size={22} color="#FFFFFF" strokeWidth={2.5} />
           </Pressable>
 
-          {/* Centered Media */}
-          <View style={{ width: "100%", height: "100%", justifyContent: "center", alignItems: "center", padding: 24 }}>
-            <AppImage
-              source={currentMedia}
-              style={{
-                width: "100%",
-                height: Math.max(320, Math.round(windowHeight * 0.86)),
-              }}
-              contentFit="contain"
-            />
-
-            {/* Prev / Next controls if multiple images */}
-            {mediaList.length > 1 ? (
-              <>
-                <Pressable
-                  onPress={() =>
-                    setActiveMediaIndex((prev) => (prev > 0 ? prev - 1 : mediaList.length - 1))
-                  }
-                  accessibilityLabel="Previous image"
-                  style={({ pressed }) => ({
-                    position: "absolute",
-                    left: 20,
-                    top: "50%",
-                    transform: [{ translateY: -22 }],
-                    width: 44,
-                    height: 44,
-                    borderRadius: 22,
-                    backgroundColor: pressed ? "rgba(0,0,0,0.8)" : "rgba(0,0,0,0.5)",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  })}
-                >
-                  <ChevronLeft size={26} color="#FFFFFF" />
-                </Pressable>
-
-                <Pressable
-                  onPress={() =>
-                    setActiveMediaIndex((prev) => (prev < mediaList.length - 1 ? prev + 1 : 0))
-                  }
-                  accessibilityLabel="Next image"
-                  style={({ pressed }) => ({
-                    position: "absolute",
-                    right: 20,
-                    top: "50%",
-                    transform: [{ translateY: -22 }],
-                    width: 44,
-                    height: 44,
-                    borderRadius: 22,
-                    backgroundColor: pressed ? "rgba(0,0,0,0.8)" : "rgba(0,0,0,0.5)",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  })}
-                >
-                  <ChevronRight size={26} color="#FFFFFF" />
-                </Pressable>
-
-                {/* Multi-image dot indicator */}
-                <View
-                  style={{
-                    position: "absolute",
-                    bottom: 24,
-                    flexDirection: "row",
-                    gap: 8,
-                    backgroundColor: "rgba(0,0,0,0.6)",
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    borderRadius: RADIUS.pill,
-                  }}
-                >
-                  {mediaList.map((_, idx) => (
-                    <View
-                      key={idx}
-                      style={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: 4,
-                        backgroundColor: idx === activeMediaIndex ? "#FFFFFF" : "rgba(255,255,255,0.4)",
-                      }}
-                    />
-                  ))}
-                </View>
-              </>
-            ) : null}
-          </View>
+          {hasAnyCarouselSlide ? (
+            <View style={{ width: "100%", maxWidth: 960, height: "92%", paddingHorizontal: 32, paddingTop: 44, justifyContent: "center" }}>
+              <WebPreviewCarousel
+                images={mediaList}
+                primaryUrl={post.previewUrl}
+                liveUrl={post.live_url}
+                metadata={post.preview_metadata}
+                attachments={post.attachments}
+                postId={post.id}
+                authorId={post.author?.id}
+                authorName={post.author?.name}
+                authorAvatarUrl={post.author?.avatarUrl}
+                isOwner={Boolean(profile?.id && profile.id === post.author?.id)}
+                viewerMode="expanded"
+                initialSlideKey={slide ?? null}
+                embedHeight={Math.max(360, Math.round(windowHeight * 0.78))}
+              />
+            </View>
+          ) : hasDocAttachments ? (
+            <View style={{ width: "100%", maxWidth: 920, height: "90%", paddingHorizontal: 28, paddingTop: 48 }}>
+              <AttachmentStrip
+                attachments={post.attachments}
+                postId={post.id}
+                authorId={post.author?.id}
+                authorName={post.author?.name}
+                authorAvatarUrl={post.author?.avatarUrl}
+                isOwner={Boolean(profile?.id && profile.id === post.author?.id)}
+                mode="expanded"
+              />
+            </View>
+          ) : (
+            <ScrollView
+              style={{ width: "100%", maxWidth: 680, maxHeight: "82%" }}
+              contentContainerStyle={{ padding: 32 }}
+            >
+              <View
+                style={{
+                  backgroundColor: colors.panel,
+                  borderRadius: RADIUS.xl,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  padding: SPACE.x6,
+                }}
+              >
+                {post.title ? (
+                  <Text style={{ ...TYPE.h1, color: colors.ink, marginBottom: SPACE.x3 }}>
+                    {post.title}
+                  </Text>
+                ) : null}
+                {post.description ? (
+                  <RichText
+                    text={post.description}
+                    mentions={post.mentions}
+                    style={{
+                      ...TYPE.body,
+                      fontSize: 18,
+                      lineHeight: 28,
+                      color: colors.ink,
+                    }}
+                  />
+                ) : null}
+              </View>
+            </ScrollView>
+          )}
         </View>
 
         {/* Right Pane: 440px wide sidebar */}
@@ -1489,68 +1372,46 @@ export default function PostDetailScreen() {
               </View>
             ) : null}
 
+            {/* Live Website / Web App Carousel Preview */}
+            {(post.preview_metadata || post.previewUrl || post.live_url) ? (
+              <View style={{ paddingHorizontal: SPACE.x4, marginBottom: SPACE.x4 }}>
+                <WebPreviewCarousel
+                  primaryUrl={post.previewUrl}
+                  liveUrl={post.live_url}
+                  metadata={post.preview_metadata}
+                  embedHeight={360}
+                />
+              </View>
+            ) : null}
+
             {/* Document Attachments */}
-            <AttachmentStrip attachments={post.attachments} />
+            <AttachmentStrip
+              attachments={post.attachments}
+              postId={post.id}
+              authorId={post.author?.id}
+              authorName={post.author?.name}
+              authorAvatarUrl={post.author?.avatarUrl}
+              isOwner={Boolean(profile?.id && profile.id === post.author?.id)}
+              mode="expanded"
+            />
 
             {/* Engagement */}
             <View style={{ height: 1, backgroundColor: colors.line }} />
-            <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: SPACE.x2, paddingVertical: SPACE.x1 }}>
-              <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-                <Pressable
-                  onPress={handleLike}
-                  accessibilityRole="button"
-                  accessibilityLabel={liked ? "Unlike post" : "Like post"}
-                  style={({ pressed }) => ({
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: SPACE.x2,
-                    paddingHorizontal: SPACE.x3,
-                    minHeight: 44,
-                    opacity: pressed ? 0.7 : 1,
-                  })}
-                >
-                  <Heart
-                    size={20}
-                    color={liked ? colors.destructive : colors.inkFaint}
-                    fill={liked ? colors.destructive : "transparent"}
-                    strokeWidth={2}
-                  />
-                  <Text style={{ ...TYPE.caption, color: liked ? colors.destructive : colors.inkFaint, fontWeight: "600" }}>
-                    {likeCount}
-                  </Text>
-                </Pressable>
-              </Animated.View>
-
-              <Pressable
-                onPress={() => inputRef.current?.focus()}
-                accessibilityRole="button"
-                accessibilityLabel="Comments"
-                style={{ flexDirection: "row", alignItems: "center", gap: SPACE.x2, paddingHorizontal: SPACE.x3, minHeight: 44 }}
-              >
-                <MessageCircle size={20} color={colors.inkFaint} strokeWidth={2} />
-                <Text style={{ ...TYPE.caption, color: colors.inkFaint, fontWeight: "600" }}>
-                  {comments.length}
-                </Text>
-              </Pressable>
-
-              <View style={{ flex: 1 }} />
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Share post"
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: SPACE.x2,
-                  paddingHorizontal: SPACE.x3,
-                  minHeight: 44,
-                  opacity: pressed ? 0.7 : 1,
-                })}
-              >
-                <Share2 size={20} color={colors.inkFaint} strokeWidth={2} />
-                <Text style={{ ...TYPE.caption, color: colors.inkFaint, fontWeight: "600" }}>Share</Text>
-              </Pressable>
-            </View>
+            <PostActionBar
+              postId={post.id}
+              postTitle={post.title || post.author?.name}
+              liked={liked}
+              likeCount={likeCount}
+              commentsCount={comments.length}
+              repostCount={repostCount}
+              isSaved={isSaved}
+              allowReposts={post.allow_reposts !== false}
+              scaleAnim={scaleAnim}
+              onLike={handleLike}
+              onToggleComments={() => inputRef.current?.focus()}
+              onRepostPress={() => setRepostDialogOpen(true)}
+              onToggleSave={handleToggleSave}
+            />
           </Card>
 
           {/* Comments section on mobile */}
@@ -1584,6 +1445,7 @@ export default function PostDetailScreen() {
                   onChangeText={setCommentText}
                   onMentionsChange={setCommentMentions}
                   knownMentions={commentMentions}
+                  visibility={post?.visibility || "public"}
                   placeholder="Write a comment…"
                   placeholderTextColor={colors.inkFaint}
                   onFocus={() => setComposerFocused(true)}
@@ -1687,6 +1549,7 @@ export default function PostDetailScreen() {
                                 onChangeText={setEditingText}
                                 onMentionsChange={setEditCommentMentions}
                                 knownMentions={editCommentMentions}
+                                visibility={post?.visibility || "public"}
                                 multiline
                                 autoFocus
                                 placeholder="Edit your comment…"
@@ -1762,6 +1625,18 @@ export default function PostDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      {post?.id ? (
+        <RepostDialog
+          postId={String(post.id)}
+          isOpen={repostDialogOpen}
+          onClose={() => setRepostDialogOpen(false)}
+          onSuccess={() => {
+            setRepostDialogOpen(false);
+            setNotice("Reposted to your feed.");
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

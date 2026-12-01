@@ -13,6 +13,7 @@
     "storage:check": "node scripts/check-storage.js"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@supabase/supabase-js": "^2.117.3",
     "bcrypt": "^6.0.0",
     "compression": "^1.8.2",
@@ -24,6 +25,7 @@
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
     "nodemailer": "^10.3.1",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "zod": "^4.6.7"

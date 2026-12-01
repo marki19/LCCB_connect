@@ -7,6 +7,7 @@ import {
   ScrollView,
   Pressable,
   Alert,
+  useWindowDimensions,
 } from "react-native";
 import { AppImage } from "../src/components/AppImage";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -72,6 +73,8 @@ export default function EditProfileScreen() {
   const { profile, session, refreshProfile } = useAuth();
   const { colors } = useTheme();
   const { showToast } = useToast();
+  const { width } = useWindowDimensions();
+  const isLandscape = width >= 768;
 
   const [bio, setBio] = useState(profile?.bio || "");
   const [yearLevel, setYearLevel] = useState(profile?.year_level || "");
@@ -207,43 +210,61 @@ export default function EditProfileScreen() {
         {/* Header */}
         <View
           style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: SPACE.x3,
-            paddingHorizontal: SPACE.x4,
-            minHeight: 64,
             backgroundColor: colors.panel,
             borderBottomWidth: 1,
             borderBottomColor: colors.line,
           }}
         >
-          <IconButton icon={ArrowLeft} label="Back to profile" onPress={() => safeBack("/(tabs)/profile")} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ ...TYPE.micro, color: colors.inkFaint }}>Account</Text>
-            <Text style={{ ...TYPE.h2, color: colors.ink }}>Edit profile</Text>
+          <View
+            style={{
+              width: "100%",
+              maxWidth: isLandscape ? 1020 : 640,
+              alignSelf: "center",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: SPACE.x3,
+              paddingHorizontal: SPACE.x4,
+              minHeight: 64,
+            }}
+          >
+            <IconButton icon={ArrowLeft} label="Back to profile" onPress={() => safeBack("/(tabs)/profile")} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ ...TYPE.micro, color: colors.inkFaint }}>Account</Text>
+              <Text style={{ ...TYPE.h2, color: colors.ink }}>Edit profile</Text>
+            </View>
+            <View style={{ justifyContent: "center", alignItems: "center" }}>
+              <Button
+                label="Save"
+                size="sm"
+                icon={Check}
+                onPress={() => void handleSave()}
+                loading={saving || uploadingImage}
+                disabled={saving || uploadingImage}
+              />
+            </View>
           </View>
-          <Button
-            label="Save"
-            size="sm"
-            icon={Check}
-            onPress={() => void handleSave()}
-            loading={saving || uploadingImage}
-            disabled={saving || uploadingImage}
-          />
         </View>
 
         <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View
             style={{
               width: "100%",
-              maxWidth: 640,
+              maxWidth: isLandscape ? 1020 : 640,
               alignSelf: "center",
               padding: SPACE.x4,
               paddingBottom: SPACE.x10,
+              flexDirection: isLandscape ? "row" : "column",
+              alignItems: isLandscape ? "flex-start" : "stretch",
+              gap: SPACE.x5,
             }}
           >
-            {/* Avatar picker */}
-            <View style={{ alignItems: "center", marginBottom: SPACE.x6 }}>
+            {/* Left column (Landscape) / Top section (Mobile): Avatar card */}
+            <Card
+              style={{
+                width: isLandscape ? 300 : "100%",
+                alignItems: "center",
+              }}
+            >
               <Pressable
                 onPress={() => void handlePickImage()}
                 accessibilityRole="button"
@@ -290,9 +311,17 @@ export default function EditProfileScreen() {
                   </Text>
                 </View>
               </Pressable>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.x3, marginTop: SPACE.x2 }}>
+
+              <Text style={{ ...TYPE.h3, color: colors.ink, marginTop: SPACE.x3, textAlign: "center" }}>
+                {profile?.full_name || "Your Profile"}
+              </Text>
+              <Text style={{ ...TYPE.caption, color: colors.inkFaint, marginTop: 2, textAlign: "center" }}>
+                {[profile?.department_name, yearLevel || profile?.year_level].filter(Boolean).join(" · ") || "Student"}
+              </Text>
+
+              <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "center", gap: SPACE.x2, marginTop: SPACE.x3 }}>
                 <Text style={{ ...TYPE.caption, color: colors.inkFaint }}>
-                  Tap to change your profile photo
+                  Tap photo to update
                 </Text>
                 {avatarUri ? (
                   <Pressable
@@ -314,40 +343,47 @@ export default function EditProfileScreen() {
                   </Pressable>
                 ) : null}
               </View>
-            </View>
+            </Card>
 
-            <Card>
-              <ReadOnlyField
-                label="Full name"
-                value={profile?.full_name || "—"}
-                hint="Set during signup; contact an administrator to change it."
-              />
+            {/* Right column (Landscape) / Main stack (Mobile) */}
+            <View style={{ flex: isLandscape ? 1 : undefined, minWidth: 0, width: isLandscape ? undefined : "100%" }}>
+              <Card>
+                <View style={{ flexDirection: isLandscape ? "row" : "column", gap: isLandscape ? SPACE.x4 : 0 }}>
+                  <View style={{ flex: isLandscape ? 1 : undefined }}>
+                    <ReadOnlyField
+                      label="Full name"
+                      value={profile?.full_name || "—"}
+                      hint="Set during signup; contact an administrator to change it."
+                    />
+                  </View>
+                  <View style={{ flex: isLandscape ? 1 : undefined }}>
+                    <ReadOnlyField
+                      label="Department & course"
+                      value={profile?.department_name || "—"}
+                      hint={profile?.course_name || "Assigned by administrators."}
+                    />
+                  </View>
+                </View>
 
-              <TextField
-                label="Bio"
-                value={bio}
-                onChangeText={setBio}
-                placeholder="Tell us about yourself…"
-                multiline
-                maxLength={500}
-                minHeight={110}
-                hint={`${bio.length}/500`}
-                autoCapitalize="sentences"
-              />
+                <TextField
+                  label="Bio"
+                  value={bio}
+                  onChangeText={setBio}
+                  placeholder="Tell us about yourself…"
+                  multiline
+                  maxLength={500}
+                  minHeight={110}
+                  hint={`${bio.length}/500`}
+                  autoCapitalize="sentences"
+                />
 
-              <ReadOnlyField
-                label="Department & course"
-                value={profile?.department_name || "—"}
-                hint={profile?.course_name || "Assigned by administrators."}
-              />
-
-              <TextField
-                label="Year level"
-                value={yearLevel}
-                onChangeText={setYearLevel}
-                placeholder="e.g. 3rd Year"
-                autoCapitalize="words"
-              />
+                <TextField
+                  label="Year level"
+                  value={yearLevel}
+                  onChangeText={setYearLevel}
+                  placeholder="e.g. 3rd Year"
+                  autoCapitalize="words"
+                />
 
               <View>
                 <Text
@@ -441,20 +477,26 @@ export default function EditProfileScreen() {
               <Text style={{ ...TYPE.h3, color: colors.ink, marginBottom: SPACE.x3 }}>
                 Personal details
               </Text>
-              <TextField
-                label="Relationship status"
-                value={relationshipStatus}
-                onChangeText={setRelationshipStatus}
-                placeholder="e.g. Single, In a relationship, Married…"
-                autoCapitalize="sentences"
-              />
-              <TextField
-                label="Gender"
-                value={gender}
-                onChangeText={setGender}
-                placeholder="e.g. Male, Female, Non-binary, Prefer not to say…"
-                autoCapitalize="sentences"
-              />
+              <View style={{ flexDirection: isLandscape ? "row" : "column", gap: isLandscape ? SPACE.x4 : 0 }}>
+                <View style={{ flex: isLandscape ? 1 : undefined }}>
+                  <TextField
+                    label="Relationship status"
+                    value={relationshipStatus}
+                    onChangeText={setRelationshipStatus}
+                    placeholder="e.g. Single, In a relationship, Married…"
+                    autoCapitalize="sentences"
+                  />
+                </View>
+                <View style={{ flex: isLandscape ? 1 : undefined }}>
+                  <TextField
+                    label="Gender"
+                    value={gender}
+                    onChangeText={setGender}
+                    placeholder="e.g. Male, Female, Non-binary, Prefer not to say…"
+                    autoCapitalize="sentences"
+                  />
+                </View>
+              </View>
             </Card>
 
             {/* Contact info & social links */}
@@ -462,40 +504,53 @@ export default function EditProfileScreen() {
               <Text style={{ ...TYPE.h3, color: colors.ink, marginBottom: SPACE.x3 }}>
                 Contact info & social links
               </Text>
-              <TextField
-                label="Contact email"
-                value={contactEmail}
-                onChangeText={setContactEmail}
-                placeholder="e.g. personal@email.com"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                hint="Alternative personal email for peers"
-              />
-              <TextField
-                label="Facebook"
-                value={facebookUrl}
-                onChangeText={setFacebookUrl}
-                placeholder="e.g. facebook.com/username or username"
-                autoCapitalize="none"
-                hint="Facebook profile link or handle"
-              />
-              <TextField
-                label="Instagram"
-                value={instagramUrl}
-                onChangeText={setInstagramUrl}
-                placeholder="e.g. @username or instagram.com/username"
-                autoCapitalize="none"
-                hint="Instagram handle or link"
-              />
-              <TextField
-                label="Twitter / X"
-                value={twitterUrl}
-                onChangeText={setTwitterUrl}
-                placeholder="e.g. @username or x.com/username"
-                autoCapitalize="none"
-                hint="Twitter or X handle or link"
-              />
+              <View style={{ flexDirection: isLandscape ? "row" : "column", gap: isLandscape ? SPACE.x4 : 0 }}>
+                <View style={{ flex: isLandscape ? 1 : undefined }}>
+                  <TextField
+                    label="Contact email"
+                    value={contactEmail}
+                    onChangeText={setContactEmail}
+                    placeholder="e.g. personal@email.com"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    hint="Alternative personal email for peers"
+                  />
+                </View>
+                <View style={{ flex: isLandscape ? 1 : undefined }}>
+                  <TextField
+                    label="Facebook"
+                    value={facebookUrl}
+                    onChangeText={setFacebookUrl}
+                    placeholder="e.g. facebook.com/username or username"
+                    autoCapitalize="none"
+                    hint="Facebook profile link or handle"
+                  />
+                </View>
+              </View>
+              <View style={{ flexDirection: isLandscape ? "row" : "column", gap: isLandscape ? SPACE.x4 : 0 }}>
+                <View style={{ flex: isLandscape ? 1 : undefined }}>
+                  <TextField
+                    label="Instagram"
+                    value={instagramUrl}
+                    onChangeText={setInstagramUrl}
+                    placeholder="e.g. @username or instagram.com/username"
+                    autoCapitalize="none"
+                    hint="Instagram handle or link"
+                  />
+                </View>
+                <View style={{ flex: isLandscape ? 1 : undefined }}>
+                  <TextField
+                    label="Twitter / X"
+                    value={twitterUrl}
+                    onChangeText={setTwitterUrl}
+                    placeholder="e.g. @username or x.com/username"
+                    autoCapitalize="none"
+                    hint="Twitter or X handle or link"
+                  />
+                </View>
+              </View>
             </Card>
+            </View>
           </View>
         </ScrollView>
       </SafeAreaView>

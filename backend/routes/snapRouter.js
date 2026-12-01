@@ -9,9 +9,11 @@ router.use(requireAuth, loadProfile, requireActiveAccount);
 
 // Reads are open to any active account, guests included.
 router.get("/rail", snapController.getRail);
+router.get("/archived", snapController.getArchivedSnaps);
 router.get("/user/:userId", snapController.getUserSnaps);
 router.get("/:id/comments", snapController.listComments);
 router.get("/:id", snapController.getSnap);
+router.post("/:id/restore", requireVerified, snapController.restoreSnap);
 
 // Every mutation is gated on a verified identity. Guest accounts are read-only,
 // which is exactly what `requireVerified` enforces everywhere else.

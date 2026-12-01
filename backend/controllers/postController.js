@@ -117,7 +117,7 @@ const createPost = async (req, res, next) => {
     }
 
     const mention_ids = Array.isArray(req.body.mention_ids) ? req.body.mention_ids : [];
-    const { allowed: allowedMentions, rejected: rejectedMentions } =
+    const { allowed: allowedMentions, rejected: rejectedMentions, rejected_users: rejectedUsers } =
       await mentionsService.resolveMentionIds(
         req.user.id,
         postPayload.content || "",
@@ -129,6 +129,7 @@ const createPost = async (req, res, next) => {
         error: "One or more mentioned users cannot be mentioned",
         code: "mention_not_allowed",
         rejected: rejectedMentions,
+        rejected_users: rejectedUsers,
       });
     }
 
@@ -208,7 +209,7 @@ const updatePost = async (req, res, next) => {
       const targetContent = updatePayload.content !== undefined ? updatePayload.content : existing.content;
       const targetVisibility = updatePayload.visibility !== undefined ? updatePayload.visibility : (existing.visibility || "public");
 
-      const { allowed, rejected } = await mentionsService.resolveMentionIds(
+      const { allowed, rejected, rejected_users } = await mentionsService.resolveMentionIds(
         req.user.id,
         targetContent || "",
         explicitMentionIds,
@@ -219,6 +220,7 @@ const updatePost = async (req, res, next) => {
           error: "One or more mentioned users cannot be mentioned",
           code: "mention_not_allowed",
           rejected,
+          rejected_users,
         });
       }
       updatePayload.mentions = allowed;
@@ -246,6 +248,28 @@ const deletePost = async (req, res, next) => {
       return res.status(404).json({ message: "Post not found" });
     }
     res.json({ message: "Post deleted successfully", post: deleted });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getArchivedPosts = async (req, res, next) => {
+  try {
+    const rows = await postModel.getArchivedPostsByAuthor(req.user.id);
+    res.json({ posts: rows });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const restorePost = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const restored = await postModel.restoreOwnPost(id, req.user.id);
+    if (!restored) {
+      return res.status(404).json({ message: "Archived post not found" });
+    }
+    res.json({ message: "Post restored", post: restored });
   } catch (error) {
     next(error);
   }
@@ -297,7 +321,7 @@ const addComment = async (req, res, next) => {
       return res.status(404).json({ message: "Post not found" });
     }
 
-    const { allowed, rejected } = await mentionsService.resolveMentionIds(
+    const { allowed, rejected, rejected_users } = await mentionsService.resolveMentionIds(
       req.user.id,
       content || "",
       Array.isArray(mention_ids) ? mention_ids : [],
@@ -308,6 +332,7 @@ const addComment = async (req, res, next) => {
         error: "One or more mentioned users cannot be mentioned",
         code: "mention_not_allowed",
         rejected,
+        rejected_users,
       });
     }
 
@@ -360,7 +385,7 @@ const updateComment = async (req, res, next) => {
         return res.status(404).json({ message: "Comment not found" });
       }
 
-      const { allowed, rejected } = await mentionsService.resolveMentionIds(
+      const { allowed, rejected, rejected_users } = await mentionsService.resolveMentionIds(
         req.user.id,
         content || "",
         explicitMentionIds,
@@ -371,6 +396,7 @@ const updateComment = async (req, res, next) => {
           error: "One or more mentioned users cannot be mentioned",
           code: "mention_not_allowed",
           rejected,
+          rejected_users,
         });
       }
       allowedMentions = allowed;
@@ -529,7 +555,7 @@ const createRepost = async (req, res, next) => {
   } catch (error) {
     const mapped = REPOST_ERRORS[error.code];
     if (mapped) {
-      return res.status(mapped[0]).json({ error: mapped[1] });
+      return res.status(mapped[0]).json({ error: mapped[1], code: error.code });
     }
     next(error);
   }
@@ -666,6 +692,8 @@ module.exports = {
   createPost,
   updatePost,
   deletePost,
+  getArchivedPosts,
+  restorePost,
   toggleLike,
   getComments,
   addComment,

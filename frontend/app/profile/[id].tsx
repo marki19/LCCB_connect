@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Modal,
   Platform,
   useWindowDimensions,
   StyleSheet,
@@ -17,7 +18,8 @@ import {
   ArrowLeft,
   Settings,
   Sparkles,
-  SlidersHorizontal,
+  Archive,
+  X,
 } from "lucide-react-native";
 import { useTheme } from "../../src/contexts/ThemeContext";
 import { useAuth } from "../../src/contexts/AuthContext";
@@ -34,6 +36,7 @@ import {
 import DesktopTopBar, { TOP_BAR_HEIGHT } from "../../src/components/topbar/DesktopTopBar";
 import DesktopLeftRail from "../../src/components/leftrail/DesktopLeftRail";
 import PostCard from "../../src/components/PostCard";
+import RepostCard from "../../src/components/RepostCard";
 import PostComposer from "../../src/components/PostComposer";
 import { useProfileData } from "../../src/components/profile/useProfileData";
 import ProfileCover from "../../src/components/profile/ProfileCover";
@@ -52,6 +55,9 @@ import ProfilePhotosTab from "../../src/components/profile/ProfilePhotosTab";
 import ProfileRepositoriesTab from "../../src/components/profile/ProfileRepositoriesTab";
 import ProfileThesesList from "../../src/components/profile/ProfileThesesList";
 import QuickSnapComposer from "../../src/components/snaps/QuickSnapComposer";
+import ManagePostsModal from "../../src/components/profile/ManagePostsModal";
+import ProfileArchivesModal from "../../src/components/profile/ProfileArchivesModal";
+import { ProfileSkeleton } from "../../src/components/ui/SkeletonLoaders";
 import { RADIUS, SPACE } from "../../src/lib/tokens";
 
 export default function UserProfileScreen() {
@@ -70,6 +76,9 @@ export default function UserProfileScreen() {
   );
   const [actionBusy, setActionBusy] = useState(false);
   const [snapComposerOpen, setSnapComposerOpen] = useState(false);
+  const [managePostsOpen, setManagePostsOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [archivesOpen, setArchivesOpen] = useState(false);
 
   const {
     userData,
@@ -91,16 +100,20 @@ export default function UserProfileScreen() {
     fetchTheses,
   } = useProfileData(id);
 
-  // Sync tab with repositories/theses fetch
+  const fetchedReposForIdRef = useRef<string | null>(null);
+
+  // Sync tab with repositories/theses fetch (once per profile id)
   useEffect(() => {
     if (
       (activeTab === "repositories" || activeTab === "theses") &&
-      repositories.length === 0 &&
+      id &&
+      fetchedReposForIdRef.current !== String(id) &&
       !loadingRepositories
     ) {
+      fetchedReposForIdRef.current = String(id);
       fetchRepositories();
     }
-  }, [activeTab, repositories.length, loadingRepositories, fetchRepositories]);
+  }, [activeTab, id, loadingRepositories, fetchRepositories]);
 
   // Handle Tab Switch
   const handleTabChange = (newTab: ProfileTabKey) => {
@@ -209,12 +222,7 @@ export default function UserProfileScreen() {
   };
 
   if (loading) {
-    return (
-      <View style={[styles.centeredContainer, { backgroundColor: colors.surfacePage }]}>
-        <ActivityIndicator size="large" color={colors.action} />
-        <Text style={[styles.loadingText, { color: colors.textTertiary }]}>Loading profile...</Text>
-      </View>
-    );
+    return <ProfileSkeleton />;
   }
 
   if (error || !userData) {
@@ -249,7 +257,7 @@ export default function UserProfileScreen() {
       actionBusy={actionBusy}
       onEditProfile={() => router.push("/edit-profile")}
       onAddSnap={() => setSnapComposerOpen(true)}
-      onMore={() => {}}
+      onMore={() => setOptionsOpen(true)}
     />
   );
 
@@ -266,7 +274,7 @@ export default function UserProfileScreen() {
         coverUrl={userData.cover_url}
         isSelf={isSelf}
         onCoverUpdated={handleCoverUpdated}
-        height={isDesktop ? 300 : 180}
+        height={isDesktop ? 250 : 165}
       />
 
       {/* Identity row with overlapping avatar + action buttons */}
@@ -345,22 +353,9 @@ export default function UserProfileScreen() {
             <View style={[styles.postsHeaderCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Text style={[styles.postsSectionTitle, { color: colors.ink }]}>Posts</Text>
               <View style={styles.postsHeaderActions}>
-                <Pressable
-                  style={({ pressed, hovered }: any) => [
-                    styles.postsHeaderBtn,
-                    {
-                      backgroundColor: colors.surfaceSunken,
-                      borderColor: colors.border,
-                      cursor: "pointer",
-                      opacity: pressed ? 0.8 : hovered ? 0.92 : 1,
-                    },
-                  ]}
-                >
-                  <SlidersHorizontal size={14} color={colors.ink} />
-                  <Text style={[styles.postsHeaderBtnText, { color: colors.ink }]}>Filters</Text>
-                </Pressable>
                 {isSelf && (
                   <Pressable
+                    onPress={() => setManagePostsOpen(true)}
                     style={({ pressed, hovered }: any) => [
                       styles.postsHeaderBtn,
                       {
@@ -397,9 +392,20 @@ export default function UserProfileScreen() {
               </View>
             ) : (
               <View style={styles.feedListWrapper}>
-                {posts.map((post) => (
-                  <View key={post.id} style={{ marginBottom: SPACE.x4 }}>
-                    <PostCard post={post} onDeleted={handlePostDeleted} style={{ marginHorizontal: 0 }} />
+                {posts.map((post, idx) => (
+                  <View
+                    key={
+                      post.kind === "repost" && (post.repost as any)?.id
+                        ? `repost-${(post.repost as any).id}`
+                        : `post-${post.id}-${idx}`
+                    }
+                    style={{ marginBottom: SPACE.x4 }}
+                  >
+                    {post.kind === "repost" && post.repost ? (
+                      <RepostCard post={post} repostInfo={post.repost as any} onDeleted={handlePostDeleted} />
+                    ) : (
+                      <PostCard post={post} onDeleted={handlePostDeleted} style={{ marginHorizontal: 0 }} />
+                    )}
                   </View>
                 ))}
               </View>
@@ -447,9 +453,20 @@ export default function UserProfileScreen() {
           </View>
         ) : (
           <View style={styles.feedListWrapper}>
-            {posts.map((post) => (
-              <View key={post.id} style={{ marginBottom: SPACE.x3 }}>
-                <PostCard post={post} onDeleted={handlePostDeleted} style={{ marginHorizontal: 0 }} />
+            {posts.map((post, idx) => (
+              <View
+                key={
+                  post.kind === "repost" && (post.repost as any)?.id
+                    ? `repost-${(post.repost as any).id}`
+                    : `post-${post.id}-${idx}`
+                }
+                style={{ marginBottom: SPACE.x3 }}
+              >
+                {post.kind === "repost" && post.repost ? (
+                  <RepostCard post={post} repostInfo={post.repost as any} onDeleted={handlePostDeleted} />
+                ) : (
+                  <PostCard post={post} onDeleted={handlePostDeleted} style={{ marginHorizontal: 0 }} />
+                )}
               </View>
             ))}
           </View>
@@ -470,6 +487,140 @@ export default function UserProfileScreen() {
         </View>
       </View>
       <QuickSnapComposer visible={snapComposerOpen} onClose={() => setSnapComposerOpen(false)} />
+
+      {/* Three-dots Profile Options Modal */}
+      <Modal visible={optionsOpen} transparent animationType="fade" onRequestClose={() => setOptionsOpen(false)}>
+        <Pressable
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(0,0,0,0.55)",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: SPACE.x4,
+          }}
+          onPress={() => setOptionsOpen(false)}
+        >
+          <View
+            onStartShouldSetResponder={() => true}
+            style={{
+              width: "100%",
+              maxWidth: 320,
+              backgroundColor: colors.surface,
+              borderRadius: RADIUS.xl,
+              borderWidth: 1,
+              borderColor: colors.border,
+              overflow: "hidden",
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingHorizontal: SPACE.x4,
+                paddingVertical: SPACE.x3,
+                borderBottomWidth: 1,
+                borderBottomColor: colors.divider,
+              }}
+            >
+              <Text style={{ fontSize: 15, fontWeight: "700", color: colors.ink }}>Profile options</Text>
+              <TouchableOpacity onPress={() => setOptionsOpen(false)}>
+                <X size={18} color={colors.inkFaint} />
+              </TouchableOpacity>
+            </View>
+
+            {isSelf ? (
+              <>
+                <TouchableOpacity
+                  onPress={() => {
+                    setOptionsOpen(false);
+                    setArchivesOpen(true);
+                  }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                    paddingHorizontal: SPACE.x4,
+                    paddingVertical: SPACE.x3,
+                  }}
+                >
+                  <Archive size={17} color={colors.brand} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 14, fontWeight: "600", color: colors.ink }}>Archives</Text>
+                    <Text style={{ fontSize: 12, color: colors.inkFaint }}>Deleted posts and snaps</Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    setOptionsOpen(false);
+                    setManagePostsOpen(true);
+                  }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                    paddingHorizontal: SPACE.x4,
+                    paddingVertical: SPACE.x3,
+                    borderTopWidth: 1,
+                    borderTopColor: colors.divider,
+                  }}
+                >
+                  <Settings size={17} color={colors.ink} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 14, fontWeight: "600", color: colors.ink }}>Manage posts</Text>
+                    <Text style={{ fontSize: 12, color: colors.inkFaint }}>Bulk hide or delete posts</Text>
+                  </View>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <TouchableOpacity
+                onPress={() => {
+                  setOptionsOpen(false);
+                  void handleStartChat();
+                }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 10,
+                  paddingHorizontal: SPACE.x4,
+                  paddingVertical: SPACE.x3,
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: "600", color: colors.ink }}>
+                  Message {userData.full_name}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </Pressable>
+      </Modal>
+
+      {isSelf && (
+        <>
+          <ManagePostsModal
+            visible={managePostsOpen}
+            posts={posts}
+            onClose={() => setManagePostsOpen(false)}
+            onPostsUpdated={(removedIds, hiddenIds) => {
+              setPosts((prev) =>
+                prev
+                  .filter((p) => !removedIds.includes(String(p.id)))
+                  .map((p) =>
+                    hiddenIds.includes(String(p.id)) ? { ...p, visibility: "private" } : p
+                  )
+              );
+            }}
+          />
+          <ProfileArchivesModal
+            visible={archivesOpen}
+            onClose={() => setArchivesOpen(false)}
+            onRestored={() => {
+              router.replace(`/profile/${id}`);
+            }}
+          />
+        </>
+      )}
     </ScrollView>
   );
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { useTheme } from "../../contexts/ThemeContext";
 import Button from "../ui/Button";
@@ -46,6 +46,14 @@ export default function ActionDialog({
   const [reason, setReason] = useState("");
   const [until, setUntil] = useState("");
   const [confirmation, setConfirmation] = useState("");
+
+  useEffect(() => {
+    if (visible) {
+      setReason("");
+      setUntil("");
+      setConfirmation("");
+    }
+  }, [visible, title, confirmationPhrase]);
 
   const reasonOk = !showReason || (reason.trim().length >= 3 && reason.trim().length <= 500);
   const phraseOk =

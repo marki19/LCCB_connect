@@ -1,4 +1,4 @@
-import { memo, useState, useRef, useCallback, useMemo } from "react";
+import { memo, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { View, Text, TouchableOpacity, Pressable, Linking, Alert, Animated, Platform, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import { Heart, MessageCircle, Share2, ExternalLink, Globe, Users, UserCheck, Lock, MoreVertical, Building2, Megaphone } from "lucide-react-native";
 import { useRouter } from "expo-router";
@@ -8,7 +8,11 @@ import { useTheme } from "../contexts/ThemeContext";
 import { useToast } from "../contexts/ToastContext";
 import { ThemeTokens, elevation, RADIUS, SPACE, TYPE } from "../lib/tokens";
 import { apiJson, deletePost, deleteThesis, getThesisFileUrl, savePost, unsavePost } from "../lib/api";
+import { emitHomeRefresh } from "../lib/realtime";
+import { moderateContent } from "../lib/adminApi";
+import { isAdminRole, isSuperAdminRole } from "../lib/roles";
 import PostMenu from "./PostMenu";
+import PostActionBar from "./PostActionBar";
 import RepostDialog from "./RepostDialog";
 import ReportDialog from "./ReportDialog";
 import BlockConfirmDialog from "./BlockConfirmDialog";
@@ -20,6 +24,7 @@ import Avatar from "./Avatar";
 import { resolveFileUrl, resolveFileUrls } from "../lib/files";
 import { AppImage } from "./AppImage";
 import AttachmentStrip from "./AttachmentStrip";
+import WebPreviewCarousel from "./WebPreviewCarousel";
 import RichText from "./mentions/RichText";
 
 function getTypeConfig(post: Post, colors: ThemeTokens): { label: string; bg: string; text: string } {
@@ -121,11 +126,27 @@ function PostCard({
     resolveFileUrl(post.imageUrl) || undefined
   );
   const [showComments, setShowComments] = useState(false);
+  const [textExpanded, setTextExpanded] = useState(false);
   const [commentsCount, setCommentsCount] = useState(post.comments || 0);
+  const [repostCount, setRepostCount] = useState((post as any).repost_count ?? 0);
   const [isSaved, setIsSaved] = useState<boolean>(Boolean(post.is_saved));
+  const [previewImageAspect, setPreviewImageAspect] = useState<number | null>(null);
+
+  useEffect(() => {
+    setPreviewImageAspect(null);
+  }, [post.preview_metadata?.image]);
+
+  const handlePreviewImageLoad = useCallback((e: any) => {
+    const w = e?.source?.width;
+    const h = e?.source?.height;
+    if (typeof w === "number" && typeof h === "number" && w > 0 && h > 0) {
+      setPreviewImageAspect(w / h);
+    }
+  }, []);
 
   // Dialog states
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [repostDialogOpen, setRepostDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [blockDialogOpen, setBlockDialogOpen] = useState(false);
@@ -139,11 +160,35 @@ function PostCard({
   const { profile } = useAuth();
   const { colors } = useTheme();
   const isOwner = !!profile?.id && profile.id === post.author.id;
+  const isAdminMod = isAdminRole(profile?.role);
+  const isSuperAdminMod = isSuperAdminRole(profile?.role);
+
+  const handleAdminModerate = async (action: "hide" | "delete") => {
+    setMenuOpen(false);
+    try {
+      const targetType = post.type === "thesis" ? "thesis" : "post";
+      await moderateContent(
+        targetType,
+        String(post.id),
+        action,
+        action === "delete" ? "Removed by superadmin from feed" : "Hidden by administrator from feed"
+      );
+      showToast({
+        message: action === "delete" ? "Post permanently deleted." : "Post hidden from feed.",
+        tone: "info",
+      });
+      onDeleted?.(post.id);
+    } catch (e: any) {
+      setNotice(e?.message || `Failed to ${action} post`);
+    }
+  };
 
   const openMenu = useCallback(() => {
-    if (menuButtonRef.current) {
-      menuButtonRef.current.measure((x: number, y: number, width: number, height: number, pageX: number, pageY: number) => {
-        // pageX/pageY is the top-left of the button in window coordinates
+    if (menuButtonRef.current?.measure) {
+      menuButtonRef.current.measure((_x: number, _y: number, width: number, height: number, pageX: number, pageY: number) => {
+        if (typeof pageX === "number" && typeof pageY === "number") {
+          setMenuAnchor({ x: pageX + width, y: pageY + height });
+        }
         setMenuOpen(true);
       });
     } else {
@@ -216,7 +261,9 @@ function PostCard({
 
   const handleRepostSuccess = () => {
     setRepostDialogOpen(false);
-    // Refresh handled by parent
+    setRepostCount((c: number) => c + 1);
+    showToast({ message: "Reposted to feed.", tone: "success" });
+    emitHomeRefresh();
   };
 
   const handleReportSuccess = () => {
@@ -281,28 +328,28 @@ function PostCard({
   const isTextBased = post.type === "text" || post.type === "image" || post.type === "discussion";
   const primaryText = isTextBased ? (post.content || post.description) : post.description;
   const primaryTitle = isTextBased ? undefined : post.title;
+  const hasMediaOrLink =
+    imageUrls.length > 0 ||
+    Boolean(imageUrl) ||
+    Boolean(post.preview_metadata) ||
+    Boolean(post.previewUrl) ||
+    Boolean(post.attachments && post.attachments.length > 0);
+  const trimmedText = (primaryText || "").trim();
+  const lineBreakCount = (trimmedText.match(/\n/g) || []).length;
+  const isPureShortText =
+    isTextBased && !hasMediaOrLink && trimmedText.length > 0 && trimmedText.length <= 80 && lineBreakCount <= 2;
+  const isPureMediumText =
+    isTextBased && !hasMediaOrLink && !isPureShortText && trimmedText.length <= 180 && lineBreakCount <= 3;
+  const isLongText = isTextBased && (trimmedText.length > 260 || lineBreakCount >= 5);
 
   return (
     <>
       <TouchableOpacity
         activeOpacity={0.97}
         accessibilityLabel={`${post.author.name}: ${primaryTitle || primaryText}`}
-        onPress={async () => {
-        // A thesis has no post-detail screen; open the deposited PDF instead
-        // (mirrors the search screen's thesis card). Manuscripts are private
-        // (migration 015), so the card carries the raw object key — ask the
-        // backend for a short-lived signed URL before opening it.
-        if (post.type === "thesis") {
-          try {
-            const url = await getThesisFileUrl(post.id);
-            await Linking.openURL(url);
-          } catch (err: any) {
-            setNotice(err.message || "The file is not available.");
-          }
-          return;
-        }
-        router.push(`/post/${post.id}`);
-      }}
+        onPress={() => {
+          router.push(`/post/${post.id}`);
+        }}
       style={[
         {
           backgroundColor: colors.panel,
@@ -319,7 +366,7 @@ function PostCard({
       ]}
     >
       {/* Author row */}
-      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingTop: 14, paddingBottom: 10 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, paddingTop: 14, paddingBottom: 10 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`View ${post.author.name}'s profile`}
@@ -330,24 +377,29 @@ function PostCard({
             }
           }}
           style={({ pressed }: any) => ({
-            flexDirection: "row",
-            alignItems: "center",
             flex: 1,
+            minWidth: 0,
             opacity: pressed ? 0.8 : 1,
           })}
         >
-          <Avatar
-            name={post.author.name}
-            avatarUrl={post.author.avatarUrl}
-            size={44}
-            style={{ marginRight: 10 }}
-          />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 14, fontWeight: "700", color: colors.textPrimary }}>{post.author.name}</Text>
-            <Text style={{ fontSize: 12, color: colors.textTertiary, marginTop: 1 }}>{post.author.course || "—"} · {post.author.yearLevel || "—"}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", flex: 1, minWidth: 0 }}>
+            <Avatar
+              name={post.author.name}
+              avatarUrl={post.author.avatarUrl}
+              size={42}
+              style={{ marginRight: 10 }}
+            />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "700", color: colors.textPrimary }}>
+                {post.author.name}
+              </Text>
+              <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textTertiary, marginTop: 1 }}>
+                {post.author.course || "—"} · {post.author.yearLevel || "—"}
+              </Text>
+            </View>
           </View>
         </Pressable>
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0, marginLeft: 8 }}>
           {/* Visibility badge — shown for ALL viewers */}
           {post.visibility ? (
             <VisibilityBadge visibility={post.visibility} />
@@ -372,12 +424,36 @@ function PostCard({
           <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textPrimary, marginBottom: 5 }}>{primaryTitle}</Text>
         ) : null}
         {primaryText ? (
-          <RichText
-            text={primaryText}
-            mentions={post.mentions}
-            numberOfLines={isTextBased ? 0 : 2}
-            style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 20 }}
-          />
+          <>
+            <RichText
+              text={primaryText}
+              mentions={post.mentions}
+              numberOfLines={!isTextBased ? 2 : isLongText && !textExpanded ? 4 : 0}
+              style={
+                isPureShortText
+                  ? { fontSize: 20, lineHeight: 28, fontWeight: "600", color: colors.textPrimary, paddingTop: 2, paddingBottom: 4 }
+                  : isPureMediumText
+                  ? { fontSize: 16, lineHeight: 24, fontWeight: "500", color: colors.textPrimary }
+                  : { fontSize: 14, lineHeight: 21, color: primaryTitle ? colors.textSecondary : colors.textPrimary }
+              }
+            />
+            {isLongText ? (
+              <TouchableOpacity
+                onPress={(e) => {
+                  e.stopPropagation?.();
+                  setTextExpanded((v) => !v);
+                }}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={textExpanded ? "Show less" : "See more"}
+                style={{ alignSelf: "flex-start", marginTop: 4, paddingVertical: 2 }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: "600", color: colors.action }}>
+                  {textExpanded ? "Show less" : "See more"}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </>
         ) : null}
       </View>
 
@@ -398,213 +474,111 @@ function PostCard({
         ))}
       </View>
 
-      {/* Website / Link Preview Card */}
-      {post.preview_metadata ? (
-        <TouchableOpacity
-          onPress={(e) => {
-            e.stopPropagation?.();
-            const target = post.preview_metadata?.url || post.previewUrl;
-            if (target) Linking.openURL(target);
-          }}
-          activeOpacity={0.85}
-          style={{
-            marginHorizontal: 14,
-            marginBottom: 12,
-            backgroundColor: colors.surfaceSunken,
-            borderRadius: 14,
-            borderWidth: 1,
-            borderColor: colors.border,
-            overflow: "hidden",
-          }}
-        >
-          {post.preview_metadata.image ? (
-            <AppImage
-              source={{ uri: post.preview_metadata.image }}
-              style={{ width: "100%", height: 160, backgroundColor: colors.surfaceSunken }}
-              contentFit="cover"
-            />
-          ) : (
-            <View
-              style={{
-                width: "100%",
-                height: 80,
-                backgroundColor: colors.surface,
-                justifyContent: "center",
-                borderBottomWidth: 1,
-                borderBottomColor: colors.border,
-                paddingHorizontal: 16,
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <View
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 10,
-                    backgroundColor: colors.infoSurface,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Globe size={22} color={colors.info} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary }}>
-                    {post.preview_metadata.title || post.preview_metadata.siteName || "Live Web Application"}
-                  </Text>
-                  <Text numberOfLines={1} style={{ fontSize: 11.5, color: colors.action, fontWeight: "600", marginTop: 2 }}>
-                    {post.preview_metadata.url}
-                  </Text>
-                </View>
-              </View>
-            </View>
-          )}
-          <View style={{ padding: 12 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
-              <ExternalLink size={13} color={colors.action} />
-              <Text
-                numberOfLines={1}
-                style={{ fontSize: 12, color: colors.action, fontWeight: "700", marginLeft: 6, flex: 1 }}
-              >
-                {post.preview_metadata.siteName || post.preview_metadata.url}
-              </Text>
-            </View>
-            {post.preview_metadata.title ? (
-              <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "700", color: colors.textPrimary, marginBottom: 2 }}>
-                {post.preview_metadata.title}
-              </Text>
-            ) : null}
-            {post.preview_metadata.description ? (
-              <Text numberOfLines={2} style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 17 }}>
-                {post.preview_metadata.description}
-              </Text>
-            ) : null}
-          </View>
-        </TouchableOpacity>
-      ) : post.previewUrl ? (
-        <TouchableOpacity
-          onPress={(e) => { e.stopPropagation?.(); Linking.openURL(post.previewUrl!); }}
-          activeOpacity={0.8}
-          style={{ marginHorizontal: 14, marginBottom: 12, backgroundColor: colors.actionSurface, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center" }}
-        >
-          <ExternalLink size={13} color={colors.action} />
-          <Text numberOfLines={1} style={{ fontSize: 12, color: colors.action, fontWeight: "600", marginLeft: 6, flex: 1 }}>{post.previewUrl}</Text>
-        </TouchableOpacity>
+      {/* Website / Link & Previewable Document Carousel */}
+      {(post.preview_metadata || post.previewUrl || (post as any).live_url || (post.attachments && post.attachments.length > 0)) ? (
+        <WebPreviewCarousel
+          primaryUrl={post.previewUrl}
+          liveUrl={(post as any).live_url}
+          metadata={post.preview_metadata}
+          attachments={post.attachments}
+          postId={post.id}
+          authorId={post.author.id}
+          authorName={post.author.name}
+          authorAvatarUrl={post.author.avatarUrl || undefined}
+          isOwner={isOwner}
+          viewerMode="card"
+          style={{ marginHorizontal: 14, marginBottom: 12 }}
+        />
       ) : null}
 
-      {/* Document Attachments */}
-      <AttachmentStrip attachments={post.attachments} />
+      {/* Non-previewable Document Attachments */}
+      <AttachmentStrip
+        attachments={post.attachments}
+        postId={post.id}
+        authorId={post.author.id}
+        authorName={post.author.name}
+        authorAvatarUrl={post.author.avatarUrl || undefined}
+        isOwner={isOwner}
+        mode="card"
+        excludePreviewable
+      />
 
       {/* Divider */}
       <View style={{ height: 1, backgroundColor: colors.divider }} />
 
-      {/* Actions — likes/comments do not apply to thesis deposits */}
-      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 6, paddingVertical: 6 }}>
-        {post.type !== "thesis" && (
-          <>
-            <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-              <TouchableOpacity
-                onPress={(e) => { e.stopPropagation?.(); handleLike(); }}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel={liked ? "Unlike this post" : "Like this post"}
-                style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 10, minHeight: 44, cursor: "pointer" as any }}
-              >
-                <Heart size={18} color={liked ? colors.destructive : colors.textTertiary} fill={liked ? colors.destructive : "transparent"} strokeWidth={2} />
-                <Text style={{ fontSize: 12, color: liked ? colors.destructive : colors.textTertiary, marginLeft: 5, fontWeight: "600" }}>{likeCount}</Text>
-              </TouchableOpacity>
-            </Animated.View>
-
-            <TouchableOpacity
-              onPress={(e) => {
-                e.stopPropagation?.();
-                setShowComments((v) => !v);
-              }}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Open comments"
-              style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 10, minHeight: 44, cursor: "pointer" as any }}
-            >
-              <MessageCircle
-                size={18}
-                color={showComments ? colors.action : colors.textTertiary}
-                strokeWidth={2}
-              />
-              <Text
-                style={{
-                  fontSize: 12,
-                  color: showComments ? colors.action : colors.textTertiary,
-                  marginLeft: 5,
-                  fontWeight: "600",
-                }}
-              >
-                {commentsCount}
-              </Text>
-            </TouchableOpacity>
-          </>
-        )}
-
-        <View style={{ flex: 1 }} />
-
-        <TouchableOpacity
-          onPress={(e) => {
-            e.stopPropagation?.();
-            const target = post.previewUrl || post.preview_metadata?.url;
-            if (target) Linking.openURL(target);
-          }}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Share this post"
-          style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 10, minHeight: 44, cursor: "pointer" as any }}
-        >
-          <Share2 size={18} color={colors.textTertiary} strokeWidth={2} />
-          <Text style={{ fontSize: 12, color: colors.textTertiary, marginLeft: 5, fontWeight: "600" }}>Share</Text>
-        </TouchableOpacity>
-      </View>
+      {/* Actions — Heart/Like, Comment, Repost, Save, Share */}
+      <PostActionBar
+        postId={post.id}
+        postTitle={primaryTitle || post.author.name}
+        liked={Boolean(liked)}
+        likeCount={likeCount}
+        commentsCount={commentsCount}
+        showComments={showComments}
+        repostCount={repostCount}
+        isSaved={isSaved}
+        allowReposts={post.allow_reposts !== false}
+        scaleAnim={scaleAnim}
+        onLike={handleLike}
+        onToggleComments={() => setShowComments((v) => !v)}
+        onRepostPress={handleRepost}
+        onToggleSave={handleToggleSave}
+      />
       {/* Inline Comments Drawer */}
       {showComments && (
-        <InlineCommentsDrawer
-          postId={post.id}
-          initialCount={commentsCount}
-          onCountChange={(newCount) => setCommentsCount(newCount)}
-        />
+        <View
+          onStartShouldSetResponder={() => true}
+          {...(Platform.OS === "web" ? ({ onClick: (e: any) => e.stopPropagation() } as any) : {})}
+          style={Platform.OS === "web" ? ({ cursor: "default" } as any) : undefined}
+        >
+          <InlineCommentsDrawer
+            postId={post.id}
+            initialCount={commentsCount}
+            onCountChange={(newCount) => setCommentsCount(newCount)}
+          />
+        </View>
       )}
 
       {/* Dialogs */}
-      {menuOpen ? (
-        <PostMenu
-          post={post}
-          onClose={() => setMenuOpen(false)}
-          onEdit={isOwner ? handleEdit : undefined}
-          onDelete={isOwner ? handleDelete : undefined}
-          onRepost={handleRepost}
-          onReport={() => setReportDialogOpen(true)}
-          onBlock={() => setBlockDialogOpen(true)}
-          onSave={handleToggleSave}
-          isSaved={isSaved}
-        />
-      ) : null}
-      <RepostDialog
-        postId={post.id}
-        isOpen={repostDialogOpen}
-        onClose={() => setRepostDialogOpen(false)}
-        onSuccess={handleRepostSuccess}
-      />
-      <ReportDialog
-        targetType="post"
-        targetId={post.id}
-        isOpen={reportDialogOpen}
-        onClose={() => setReportDialogOpen(false)}
-        onSuccess={handleReportSuccess}
-      />
-      <BlockConfirmDialog
-        targetUserId={post.author.id}
-        targetUserName={post.author.name}
-        isOpen={blockDialogOpen}
-        onClose={() => setBlockDialogOpen(false)}
-        onBlocked={handleBlockSuccess}
-      />
     </TouchableOpacity>
+
+    {menuOpen ? (
+      <PostMenu
+        post={post}
+        onClose={() => setMenuOpen(false)}
+        onEdit={isOwner ? handleEdit : undefined}
+        onDelete={isOwner ? handleDelete : undefined}
+        onRepost={handleRepost}
+        onReport={() => setReportDialogOpen(true)}
+        onBlock={() => setBlockDialogOpen(true)}
+        onSave={handleToggleSave}
+        onAdminHide={!isOwner && isAdminMod ? () => void handleAdminModerate("hide") : undefined}
+        onAdminDelete={!isOwner && isSuperAdminMod ? () => void handleAdminModerate("delete") : undefined}
+        isSaved={isSaved}
+        anchorX={menuAnchor.x}
+        anchorY={menuAnchor.y}
+      />
+    ) : null}
+
+    <RepostDialog
+      postId={post.id}
+      isOpen={repostDialogOpen}
+      onClose={() => setRepostDialogOpen(false)}
+      onSuccess={handleRepostSuccess}
+    />
+    <ReportDialog
+      targetType="post"
+      targetId={post.id}
+      isOpen={reportDialogOpen}
+      onClose={() => setReportDialogOpen(false)}
+      onSuccess={handleReportSuccess}
+    />
+    <BlockConfirmDialog
+      targetUserId={post.author.id}
+      targetUserName={post.author.name}
+      isOpen={blockDialogOpen}
+      onClose={() => setBlockDialogOpen(false)}
+      onBlocked={handleBlockSuccess}
+    />
 
     <Modal
       visible={confirmDelete}

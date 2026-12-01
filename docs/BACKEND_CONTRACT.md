@@ -130,28 +130,30 @@ Stored spellings may be legacy (`superAdmin`, `department_admin`); comparisons n
 
 | Role | Meaning | Rank |
 | --- | --- | --- |
+| `user` | Pre-onboarding placeholder; must pick a role to verify | 0 |
 | `student` | Undergraduate/graduate student | 0 |
+| `alumni` | Graduate verifying their last student record | 0 |
 | `faculty` | Adviser/reviewer | 1 |
 | `departmentAdmin` | Department head/dean | 2 |
 | `admin` | Campus administrator | 3 |
 | `superadmin` | System owner | 4 |
-| `guest` | Frontend-only mode; never in the database | 0 (if ever seen) |
+| `guest` | Visitor awaiting or holding approved read-only access | 0 |
 
 ### 3.2 What each role can do
 
-| Capability | student | faculty | departmentAdmin | admin | superadmin |
-| --- | --- | --- | --- | --- | --- |
-| Public reads | yes | yes | yes | yes | yes |
-| Create posts/comments/theses, like, message, friends | yes | yes | yes | yes | yes |
-| Moderation queue + notifications | no | no | own department | all | all |
-| Hide/restore content | no | no | own department | all | all |
-| Permanently delete content | no | no | no | no | yes |
-| Admin console (`/admin/*` except catalog) | no | no | no | yes | yes |
-| Catalog management (`/admin/departments`, `/admin/courses`) | no | no | no | yes | yes |
-| Audit log | no | no | no | no | yes |
-| Force sign-out, delete account | no | no | no | no | yes |
-| Change roles | no | no | no | student/faculty/departmentAdmin only | anyone |
-| Suspend/unsuspend | no | no | no | student/faculty/departmentAdmin only | anyone |
+| Capability | student | alumni | faculty | departmentAdmin | admin | superadmin |
+| --- | --- | --- | --- | --- | --- | --- |
+| Public reads | yes | yes | yes | yes | yes | yes |
+| Create posts/comments/theses, like, message, friends | yes | yes | yes | yes | yes | yes |
+| Moderation queue + notifications | no | no | no | own department | all | all |
+| Hide/restore content | no | no | no | own department | all | all |
+| Permanently delete content | no | no | no | no | no | yes |
+| Admin console (`/admin/*` except catalog) | no | no | no | no | yes | yes |
+| Catalog management (`/admin/departments`, `/admin/courses`) | no | no | no | no | yes | yes |
+| Audit log | no | no | no | no | no | yes |
+| Force sign-out, delete account | no | no | no | no | no | yes |
+| Change roles | no | no | no | no | student/alumni/faculty/departmentAdmin only | anyone |
+| Suspend/unsuspend | no | no | no | no | student/alumni/faculty/departmentAdmin only | anyone |
 
 Additional rules:
 
@@ -270,7 +272,7 @@ type Profile = {
   full_name: string | null;
   avatar_url: string | null;     // Supabase Storage public URL
   bio: string | null;
-  role: "student" | "faculty" | "departmentAdmin" | "admin" | "superadmin" | string;
+  role: "student" | "alumni" | "faculty" | "departmentAdmin" | "admin" | "superadmin" | string;
   course: string | null;         // legacy free text
   course_id: string | null;      // catalog UUID
   course_name: string | null;
@@ -882,7 +884,7 @@ Requires `admin` or `superadmin` (exceptions marked **superadmin**). All routes 
 ```ts
 {
   users: {
-    total: number; students: number; faculty: number;
+    total: number; students: number; alumni: number; faculty: number;
     department_admins: number; admins: number; superadmins: number;
     suspended: number; active_7d: number; new_7d: number;
   };
