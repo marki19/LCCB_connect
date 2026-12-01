@@ -1,3 +1,31 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Theme color morph (web only).
+ *
+ * While `.theme-morph` sits on <html> — added by src/lib/themeMorph.ts in the
+ * same commit that repainted the app with the new theme tokens — every color
+ * eases to its new value instead of snapping. No element is touched; the DOM
+ * interpolates the change itself, so cards, text, borders and focus rings all
+ * move together.
+ *
+ * Duration and curve mirror the native cross-dissolve in
+ * src/components/ThemeTransition.tsx (MOTION.slow, ease-out): keep them in step.
+ */
+html.theme-morph *,
+html.theme-morph *::before,
+html.theme-morph *::after {
+  transition: background-color 260ms ease-out, border-color 260ms ease-out,
+    color 260ms ease-out, outline-color 260ms ease-out, fill 260ms ease-out,
+    stroke 260ms ease-out, box-shadow 260ms ease-out !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-morph *,
+  html.theme-morph *::before,
+  html.theme-morph *::after {
+    transition: none !important;
+  }
+}

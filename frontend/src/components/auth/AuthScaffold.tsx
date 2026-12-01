@@ -158,7 +158,7 @@ export default function AuthScaffold({
   );
 
   const { isDark } = useTheme();
-  const backgroundLayer = background ? (
+  const backgroundLayer = !isFocused ? null : background ? (
     <View style={StyleSheet.absoluteFill}>{background}</View>
   ) : isDark ? (
     <InteractiveBackground intensity={backgroundIntensity} />

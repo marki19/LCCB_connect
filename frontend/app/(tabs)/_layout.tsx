@@ -189,26 +189,28 @@ function MobileTabBar({
               },
             ]}
           >
-            {/* Tab icon in soft pill */}
-            <View
-              style={[
-                styles.iconBubble,
-                {
-                  borderRadius: 999,
-                  overflow: "hidden",
-                  backgroundColor: focused
-                    ? isDark
-                      ? "rgba(130, 169, 255, 0.10)"
-                      : "rgba(14, 60, 156, 0.08)"
-                    : "transparent",
-                },
-              ]}
-            >
-              <Icon
-                size={22}
-                color={focused ? colors.brand : colors.inkFaint}
-                strokeWidth={focused ? 2.4 : 1.9}
-              />
+            {/* Tab icon in soft pill. The badge is a sibling of the pill, not a
+                child of it: the pill clips its own content to a fully rounded
+                corner, which would shear the badge's top-right off. */}
+            <View style={styles.iconSlot}>
+              <View
+                style={[
+                  styles.iconBubble,
+                  {
+                    backgroundColor: focused
+                      ? isDark
+                        ? "rgba(130, 169, 255, 0.10)"
+                        : "rgba(14, 60, 156, 0.08)"
+                      : "transparent",
+                  },
+                ]}
+              >
+                <Icon
+                  size={22}
+                  color={focused ? colors.brand : colors.inkFaint}
+                  strokeWidth={focused ? 2.4 : 1.9}
+                />
+              </View>
               {badgeCount > 0 ? (
                 <View style={[styles.badge, { backgroundColor: colors.coral }]}>
                   <Text style={[styles.badgeText, { color: colors.textOnDanger }]}>
@@ -256,6 +258,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 4,
   },
+  iconSlot: {
+    width: 48,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   iconBubble: {
     width: 48,
     height: 28,
@@ -266,8 +274,8 @@ const styles = StyleSheet.create({
   },
   badge: {
     position: "absolute",
-    top: -3,
-    right: 0,
+    top: -2,
+    right: 6,
     minWidth: 16,
     height: 16,
     borderRadius: 8,

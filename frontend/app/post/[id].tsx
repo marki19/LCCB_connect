@@ -460,22 +460,55 @@ export default function PostDetailScreen() {
 
   if (!post) {
     return (
-      <SafeAreaView
-        style={{
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.surfacePage,
-          padding: SPACE.x6,
-        }}
-      >
-        <Text style={{ ...TYPE.h2, color: colors.ink, marginBottom: SPACE.x2 }}>
-          Post not found
-        </Text>
-        <Text style={{ ...TYPE.body, color: colors.inkSoft, marginBottom: SPACE.x5 }}>
-          This post may have been removed or does not exist.
-        </Text>
-        <Button label="Back to Feed" onPress={() => safeBack("/(tabs)")} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.surfacePage }}>
+        {/* Action row pinned to the top-left corner */}
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "flex-start",
+            paddingHorizontal: SPACE.x4,
+            paddingTop: SPACE.x3,
+            paddingBottom: SPACE.x2,
+          }}
+        >
+          <Button
+            label="Back to Feed"
+            icon={ArrowLeft}
+            variant="secondary"
+            size="sm"
+            onPress={() => safeBack("/(tabs)")}
+          />
+        </View>
+
+        {/* Message block keeps the screen visually centered */}
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            paddingHorizontal: SPACE.x6,
+          }}
+        >
+          <Text
+            style={{
+              ...TYPE.h2,
+              color: colors.ink,
+              textAlign: "center",
+              marginBottom: SPACE.x2,
+            }}
+          >
+            Post not found
+          </Text>
+          <Text
+            style={{
+              ...TYPE.body,
+              color: colors.inkSoft,
+              textAlign: "center",
+            }}
+          >
+            This post may have been removed or does not exist.
+          </Text>
+        </View>
       </SafeAreaView>
     );
   }
