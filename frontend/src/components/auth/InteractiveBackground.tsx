@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import {
   Animated,
   Easing,
@@ -59,6 +59,8 @@ export default function InteractiveBackground({
   intensity?: "low" | "medium" | "high";
 }) {
   const { colors, isDark } = useTheme();
+  const rawId = useId();
+  const gradientPrefix = useMemo(() => rawId.replace(/[^a-zA-Z0-9_-]/g, "") || "bg", [rawId]);
 
   const floatAnim = useMemo(() => new Animated.Value(0), []);
   const glowPulse = useMemo(() => new Animated.Value(0), []);
@@ -341,13 +343,13 @@ export default function InteractiveBackground({
         >
           <Svg width={b.size} height={b.size} viewBox={`0 0 ${b.size} ${b.size}`}>
             <Defs>
-              <RadialGradient id={`blob-${i}`} cx="50%" cy="50%" r="50%">
+              <RadialGradient id={`${gradientPrefix}-blob-${i}`} cx="50%" cy="50%" r="50%">
                 <Stop offset="0%" stopColor={b.color} stopOpacity="1" />
                 <Stop offset="60%" stopColor={b.color} stopOpacity="0.5" />
                 <Stop offset="100%" stopColor={b.color} stopOpacity="0" />
               </RadialGradient>
             </Defs>
-            <Circle cx={b.size / 2} cy={b.size / 2} r={b.size / 2} fill={`url(#blob-${i})`} />
+            <Circle cx={b.size / 2} cy={b.size / 2} r={b.size / 2} fill={`url(#${gradientPrefix}-blob-${i})`} />
           </Svg>
         </Animated.View>
       ))}
