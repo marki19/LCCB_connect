@@ -58,6 +58,7 @@ const PresenceContext = createContext<PresenceContextType>({
 export function PresenceProvider({ children }: { children: React.ReactNode }) {
   const { session, profile, isGuest } = useAuth();
   const userId = session?.user?.id ?? null;
+  const canHeartbeat = Boolean(userId && !isGuest && profile?.verification_status === "verified");
 
   // A user-chosen mode overrides the persisted profile value once set. Deriving
   // `mode` (instead of copying it into state) means no effect has to sync it.
@@ -109,14 +110,14 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
 
   // Foreground heartbeat keeps `last_seen_at` fresh (plan §8: 60 s cadence).
   useEffect(() => {
-    if (!userId || isGuest) return;
+    if (!canHeartbeat) return;
     const ping = () => {
       void heartbeat({}).catch(() => undefined);
     };
     ping();
     const timer = setInterval(ping, HEARTBEAT_MS);
     return () => clearInterval(timer);
-  }, [userId, isGuest]);
+  }, [canHeartbeat]);
 
   // Background → record last-seen (and untrack on native); foreground → re-announce + ping.
   useEffect(() => {
@@ -124,12 +125,12 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     const subscription = AppState.addEventListener("change", (next: AppStateStatus) => {
       if (next === "active") {
         void setTrackedPresenceMode(modeRef.current);
-        void heartbeat({ mode: modeRef.current }).catch(() => undefined);
+        if (canHeartbeat) void heartbeat({ mode: modeRef.current }).catch(() => undefined);
       } else if (next === "background") {
         if (Platform.OS !== "web") {
           void untrackPresence();
         }
-        void heartbeat({}).catch(() => undefined);
+        if (canHeartbeat) void heartbeat({}).catch(() => undefined);
       }
     });
 
@@ -147,7 +148,7 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     }
 
     return () => subscription.remove();
-  }, [userId, isGuest]);
+  }, [userId, isGuest, canHeartbeat]);
 
   const setMode = useCallback(async (next: PresenceMode) => {
     setModeOverride(next);

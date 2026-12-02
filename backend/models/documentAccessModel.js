@@ -69,11 +69,20 @@ async function getViewerAccessState(postId, viewerId, viewerRole = null) {
     pendingRequest = reqRes.rows[0] || null;
   }
 
+  let canReadFull = !isGuest && (isOwner || isAdmin || Boolean(activeGrant));
+  if (!canReadFull && !isGuest && docAttachment?.storage_key) {
+    const canRes = await db.query(
+      `SELECT public.can_read_attachment($1::text, $2::text) AS allowed`,
+      [String(viewerId), String(docAttachment.storage_key)]
+    );
+    canReadFull = Boolean(canRes.rows[0]?.allowed);
+  }
+
   return {
     postId: post.id,
     isOwner,
     isGuest,
-    canReadFull: !isGuest && (isOwner || isAdmin || Boolean(activeGrant)),
+    canReadFull,
     grant: activeGrant,
     latestRequest: pendingRequest,
     previewKeys: Array.isArray(docAttachment?.preview_keys) ? docAttachment.preview_keys : [],

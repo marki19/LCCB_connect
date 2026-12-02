@@ -119,6 +119,8 @@ function RouteGuard() {
       const inModeration = segments[0] === "(moderation)";
       const inTabs = segments[0] === "(tabs)";
       const inSuspended = segments[0] === "suspended";
+      const inOnboarding = segments[0] === "onboarding";
+      const inPendingReview = segments[0] === "pending-review";
       const adminUser = isAdminRole(profile?.role);
       const panelUser = canAccessAdminPanel(profile?.role);
       const moderatorUser = isModeratorRole(profile?.role);
@@ -135,6 +137,27 @@ function RouteGuard() {
         router.replace("/suspended");
       } else if (isAuthenticated && !suspended && inSuspended) {
         router.replace(adminUser && isDesktop ? "/(admin)/" : "/(tabs)/");
+      } else if (
+        isAuthenticated &&
+        !suspended &&
+        profile?.role === "guest" &&
+        profile.verification_status === "pending" &&
+        !inPendingReview &&
+        !inAuth &&
+        !inPublicWeb
+      ) {
+        router.replace("/pending-review" as any);
+      } else if (
+        isAuthenticated &&
+        !suspended &&
+        !isGuest &&
+        !adminUser &&
+        profile?.verification_status === "pending" &&
+        !inOnboarding &&
+        !inAuth &&
+        !inPublicWeb
+      ) {
+        router.replace("/onboarding");
       } else if (isAuthenticated && inAuth) {
         // Panel-first on desktop for campus admins; everyone else (and admins on
         // mobile) goes to the normal app.
@@ -153,12 +176,9 @@ function RouteGuard() {
           // A visitor who never finished the declaration has nothing to show.
           router.replace("/guest-declaration" as any);
         } else if (
-          // A new account starts at 'user' and has to say what it is before the
-          // feed makes sense for it. That includes non-school accounts: alumni
-          // sign up with a personal mailbox, so the role picker — not a forced
-          // guest declaration — is what decides their path.
           profile?.role == null ||
           profile.role === "user" ||
+          profile.verification_status === "pending" ||
           (profile.role === "student" && profile.verification_status !== "verified")
         ) {
           router.replace("/onboarding");

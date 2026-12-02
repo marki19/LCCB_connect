@@ -359,9 +359,9 @@ const verificationSubmitSchema = z
     role: z.enum(SELECTABLE_ROLES).optional(),
     full_name: z.string().trim().min(2, "Full name must be at least 2 characters").max(200),
     student_id: studentIdSchema,
-    department_id: requiredUuid().optional(),
-    course_id: requiredUuid().optional(),
-    year_level: z.string().trim().min(1).max(50).optional(),
+    department_id: requiredUuid().nullable().optional(),
+    course_id: requiredUuid().nullable().optional(),
+    year_level: z.string().trim().min(1).max(50).nullable().optional().or(z.literal("")),
     birthdate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Birthdate must be YYYY-MM-DD").refine((d) => {
       const [yearStr, monthStr, dayStr] = d.split("-");
       const year = parseInt(yearStr, 10);

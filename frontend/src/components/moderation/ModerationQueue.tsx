@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   ScrollView,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -15,12 +16,15 @@ import {
   Flag,
   MessageSquare,
   RefreshCw,
+  Search,
   ShieldCheck,
+  Trash2,
 } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import {
   moderateContent,
   resolveMessageReport,
+  type AdminContentItem,
   type ContentType,
   type ModerationAction,
 } from "../../lib/adminApi";
@@ -53,7 +57,22 @@ type PendingAction = {
   title: string;
   description: string;
   confirmLabel: string;
+  destructive?: boolean;
 };
+
+const TYPE_FILTERS = [
+  { value: "post", label: "Posts" },
+  { value: "comment", label: "Comments" },
+  { value: "thesis", label: "Theses" },
+  { value: "all", label: "All" },
+] as const;
+
+const STATUS_FILTERS = [
+  { value: "all", label: "All statuses" },
+  { value: "approved", label: "Approved" },
+  { value: "flagged", label: "Flagged" },
+  { value: "hidden", label: "Hidden" },
+] as const;
 
 function formatDate(value?: string | null) {
   if (!value) return "—";
@@ -75,9 +94,18 @@ export default function ModerationQueue() {
   const { profile } = useAuth();
   const { colors } = useTheme();
 
+  const [tab, setTab] = useState<"posts" | "queue">("posts");
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [posts, setPosts] = useState<AdminContentItem[]>([]);
+  const [postsTotal, setPostsTotal] = useState(0);
+  const [postsLoading, setPostsLoading] = useState(true);
+  const [postsError, setPostsError] = useState("");
+  const [searchQ, setSearchQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
+  const [contentType, setContentType] = useState<string>("post");
+  const [contentStatus, setContentStatus] = useState<string>("all");
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
   const [pending, setPending] = useState<PendingAction | null>(null);
@@ -149,9 +177,41 @@ export default function ModerationQueue() {
   }, []);
 
   useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQ(searchQ.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [searchQ]);
+
+  const loadPosts = useCallback(async () => {
+    setPostsLoading(true);
+    setPostsError("");
+    try {
+      const qs = new URLSearchParams({
+        type: contentType,
+        status: contentStatus,
+        limit: "25",
+      });
+      if (debouncedQ) qs.set("q", debouncedQ);
+      const data = await apiJson<{ items: AdminContentItem[]; total: number }>(
+        `/moderation/content?${qs.toString()}`
+      );
+      setPosts(Array.isArray(data?.items) ? data.items : []);
+      setPostsTotal(typeof data?.total === "number" ? data.total : 0);
+    } catch (e: any) {
+      setPostsError(e?.message || "Could not load department posts.");
+    } finally {
+      setPostsLoading(false);
+    }
+  }, [contentType, contentStatus, debouncedQ]);
+
+  useEffect(() => {
     const timer = setTimeout(() => void loadQueue(), 0);
     return () => clearTimeout(timer);
   }, [loadQueue]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => void loadPosts(), 0);
+    return () => clearTimeout(timer);
+  }, [loadPosts]);
 
   const counts = useMemo(
     () => ({
@@ -161,19 +221,31 @@ export default function ModerationQueue() {
     [queue]
   );
 
-  const openContentAction = (item: QueueItem, action: "restore" | "hide") => {
+  const openContentAction = (
+    item: { id: string; kind?: QueueKind; type?: ContentType },
+    action: "restore" | "hide" | "delete"
+  ) => {
+    const targetType = (item.type || item.kind || "post") as ContentType;
     setActionError("");
     setPending({
       report: false,
       id: item.id,
-      type: item.kind as ContentType,
+      type: targetType,
       action,
-      title: action === "restore" ? "Approve content" : "Hide content",
+      title:
+        action === "restore"
+          ? "Approve content"
+          : action === "delete"
+          ? "Delete content"
+          : "Hide content",
       description:
-        action === "hide"
+        action === "delete"
+          ? "Permanently deletes this content and notifies the author."
+          : action === "hide"
           ? "Removes the content from public surfaces. The author is notified and the reason is recorded."
           : "Marks the content approved and returns it to public surfaces.",
-      confirmLabel: action === "restore" ? "Approve" : "Hide",
+      confirmLabel: action === "restore" ? "Approve" : action === "delete" ? "Delete" : "Hide",
+      destructive: action !== "restore",
     });
   };
 
@@ -215,13 +287,18 @@ export default function ModerationQueue() {
         );
         setNotice(
           `${pending.type[0].toUpperCase()}${pending.type.slice(1)} ${
-            pending.action === "restore" ? "approved" : "hidden"
+            pending.action === "restore"
+              ? "approved"
+              : pending.action === "delete"
+              ? "deleted"
+              : "hidden"
           }.`
         );
       }
 
       setPending(null);
       void loadQueue();
+      void loadPosts();
     } catch (e: any) {
       setActionError(e?.message || "The moderation action failed.");
     } finally {
@@ -257,12 +334,15 @@ export default function ModerationQueue() {
             {heading}
           </Text>
           <Text style={{ marginTop: 4, fontSize: 14, color: colors.textSecondary }}>
-            Review flagged posts, comments, theses, and message reports for {scope}.
+            Monitor student posts and review flagged content or reports for {scope}.
           </Text>
         </View>
         <TouchableOpacity
-          onPress={() => void loadQueue()}
-          disabled={loading}
+          onPress={() => {
+            void loadQueue();
+            void loadPosts();
+          }}
+          disabled={loading || postsLoading}
           accessibilityRole="button"
           accessibilityLabel="Refresh moderation queue"
           style={{
@@ -341,6 +421,325 @@ export default function ModerationQueue() {
         </View>
       ) : null}
 
+      <View style={{ marginBottom: 16, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <TouchableOpacity
+          onPress={() => setTab("posts")}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab === "posts" }}
+          style={{
+            borderRadius: 9999,
+            borderWidth: 1,
+            borderColor: tab === "posts" ? colors.primary : colors.border,
+            backgroundColor: tab === "posts" ? colors.primarySurface : colors.surface,
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+          }}
+        >
+          <Text style={{ fontSize: 13, fontWeight: "700", color: tab === "posts" ? colors.primary : colors.textSecondary }}>
+            Department posts ({postsTotal})
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setTab("queue")}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab === "queue" }}
+          style={{
+            borderRadius: 9999,
+            borderWidth: 1,
+            borderColor: tab === "queue" ? colors.primary : colors.border,
+            backgroundColor: tab === "queue" ? colors.primarySurface : colors.surface,
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+          }}
+        >
+          <Text style={{ fontSize: 13, fontWeight: "700", color: tab === "queue" ? colors.primary : colors.textSecondary }}>
+            Flagged & reports ({queue.length})
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {tab === "posts" ? (
+        <View>
+          <View
+            style={{
+              marginBottom: 16,
+              flexDirection: "row",
+              alignItems: "center",
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+              paddingHorizontal: 14,
+            }}
+          >
+            <Search size={16} color={colors.textDisabled} />
+            <TextInput
+              value={searchQ}
+              onChangeText={setSearchQ}
+              placeholder="Search department posts by title or content..."
+              placeholderTextColor={colors.textDisabled}
+              style={{
+                flex: 1,
+                paddingHorizontal: 10,
+                paddingVertical: 10,
+                fontSize: 14,
+                color: colors.textPrimary,
+              }}
+            />
+          </View>
+
+          <View style={{ marginBottom: 12, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {TYPE_FILTERS.map((opt) => (
+              <TouchableOpacity
+                key={opt.value}
+                onPress={() => setContentType(opt.value)}
+                style={{
+                  borderRadius: 9999,
+                  borderWidth: 1,
+                  borderColor: contentType === opt.value ? colors.primary : colors.border,
+                  backgroundColor: contentType === opt.value ? colors.primarySurface : colors.surface,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "700",
+                    color: contentType === opt.value ? colors.primary : colors.textSecondary,
+                  }}
+                >
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <View style={{ marginBottom: 16, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {STATUS_FILTERS.map((opt) => (
+              <TouchableOpacity
+                key={opt.value}
+                onPress={() => setContentStatus(opt.value)}
+                style={{
+                  borderRadius: 9999,
+                  borderWidth: 1,
+                  borderColor: contentStatus === opt.value ? colors.primary : colors.border,
+                  backgroundColor: contentStatus === opt.value ? colors.primarySurface : colors.surface,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "700",
+                    color: contentStatus === opt.value ? colors.primary : colors.textSecondary,
+                  }}
+                >
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {postsError ? (
+            <View
+              style={{
+                marginBottom: 16,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: colors.destructive,
+                backgroundColor: colors.destructiveSurface,
+                padding: 16,
+              }}
+            >
+              <Text style={{ fontWeight: "600", color: colors.destructiveText }}>{postsError}</Text>
+            </View>
+          ) : null}
+
+          {postsLoading ? (
+            <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 80 }}>
+              <ActivityIndicator accessibilityLabel="Loading posts" size="large" color={colors.primary} />
+            </View>
+          ) : posts.length === 0 ? (
+            <View
+              style={{
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.surface,
+                paddingVertical: 80,
+              }}
+            >
+              <FileText size={32} color={colors.textDisabled} />
+              <Text style={{ marginTop: 12, fontSize: 15, fontWeight: "600", color: colors.textSecondary }}>
+                No matching posts in {scope}.
+              </Text>
+            </View>
+          ) : (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
+              {posts.map((item) => {
+                const badgeColors =
+                  item.status === "hidden"
+                    ? { bg: colors.destructiveSurface, text: colors.destructiveText }
+                    : item.status === "flagged"
+                    ? { bg: colors.warningSurface, text: colors.warningText }
+                    : { bg: colors.successSurface, text: colors.successText };
+                const authorLabel =
+                  item.author_name ||
+                  (typeof item.author === "string"
+                    ? item.author
+                    : item.author?.full_name || item.author?.username) ||
+                  "Student";
+                return (
+                  <View
+                    key={`${item.type}-${item.id}`}
+                    style={{
+                      minWidth: 340,
+                      flex: 1,
+                      borderRadius: 16,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.surface,
+                      padding: 20,
+                    }}
+                  >
+                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                        <View style={{ borderRadius: 9999, backgroundColor: badgeColors.bg, paddingHorizontal: 10, paddingVertical: 4 }}>
+                          <Text style={{ fontSize: 11, fontWeight: "700", color: badgeColors.text, textTransform: "capitalize" }}>
+                            {item.status}
+                          </Text>
+                        </View>
+                        <Text style={{ fontSize: 11, fontWeight: "700", color: colors.textTertiary, textTransform: "uppercase" }}>
+                          {item.type}
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: 12, color: colors.textDisabled }}>
+                        {formatDate(item.created_at)}
+                      </Text>
+                    </View>
+
+                    <Text numberOfLines={2} style={{ marginTop: 10, fontSize: 16, fontWeight: "800", color: colors.textPrimary }}>
+                      {item.title}
+                    </Text>
+                    {item.excerpt ? (
+                      <Text numberOfLines={3} style={{ marginTop: 6, fontSize: 13, lineHeight: 19, color: colors.textSecondary }}>
+                        {item.excerpt}
+                      </Text>
+                    ) : null}
+                    <Text style={{ marginTop: 10, fontSize: 12, color: colors.textTertiary }}>
+                      By {authorLabel}
+                    </Text>
+
+                    <View
+                      style={{
+                        marginTop: 14,
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        gap: 8,
+                        borderTopWidth: 1,
+                        borderTopColor: colors.divider,
+                        paddingTop: 12,
+                      }}
+                    >
+                      <TouchableOpacity
+                        onPress={() =>
+                          router.push(
+                            ((item as any).app_path ||
+                              (item.type === "comment" && (item as any).parent_id
+                                ? `/post/${(item as any).parent_id}`
+                                : `/post/${item.id}`)) as any
+                          )
+                        }
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          borderRadius: 10,
+                          borderWidth: 1,
+                          borderColor: colors.borderStrong,
+                          backgroundColor: colors.surfaceSunken,
+                          paddingHorizontal: 12,
+                          paddingVertical: 8,
+                        }}
+                      >
+                        <ArrowUpRight size={14} color={colors.textSecondary} />
+                        <Text style={{ marginLeft: 4, fontSize: 12, fontWeight: "700", color: colors.textSecondary }}>
+                          View
+                        </Text>
+                      </TouchableOpacity>
+
+                      {item.status !== "approved" ? (
+                        <TouchableOpacity
+                          onPress={() => openContentAction({ id: item.id, type: item.type }, "restore")}
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            borderRadius: 10,
+                            borderWidth: 1,
+                            borderColor: colors.success,
+                            backgroundColor: colors.successSurface,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                          }}
+                        >
+                          <CheckCircle2 size={14} color={colors.successText} />
+                          <Text style={{ marginLeft: 6, fontSize: 12, fontWeight: "700", color: colors.successText }}>
+                            Approve
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+
+                      {item.status !== "hidden" ? (
+                        <TouchableOpacity
+                          onPress={() => openContentAction({ id: item.id, type: item.type }, "hide")}
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            borderRadius: 10,
+                            borderWidth: 1,
+                            borderColor: colors.warning,
+                            backgroundColor: colors.warningSurface,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                          }}
+                        >
+                          <EyeOff size={14} color={colors.warningText} />
+                          <Text style={{ marginLeft: 6, fontSize: 12, fontWeight: "700", color: colors.warningText }}>
+                            Hide
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+
+                      <TouchableOpacity
+                        onPress={() => openContentAction({ id: item.id, type: item.type }, "delete")}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          borderRadius: 10,
+                          borderWidth: 1,
+                          borderColor: colors.destructive,
+                          backgroundColor: colors.destructiveSurface,
+                          paddingHorizontal: 12,
+                          paddingVertical: 8,
+                        }}
+                      >
+                        <Trash2 size={14} color={colors.destructiveText} />
+                        <Text style={{ marginLeft: 6, fontSize: 12, fontWeight: "700", color: colors.destructiveText }}>
+                          Delete
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </View>
+      ) : (
+        <>
       <View style={{ marginBottom: 16, flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
         <View
           style={{
@@ -640,12 +1039,15 @@ export default function ModerationQueue() {
           ))}
         </View>
       )}
+        </>
+      )}
 
       <ActionDialog
         visible={!!pending}
         title={pending?.title || "Moderation action"}
         description={pending?.description}
         confirmLabel={pending?.confirmLabel}
+        destructive={pending?.destructive}
         busy={busy}
         onCancel={() => {
           if (!busy) {

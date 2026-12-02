@@ -93,6 +93,10 @@ export default function DesktopLayout({
   useEffect(() => {
     const load = async () => {
       if (!session?.user?.id) return;
+      if (!isGuest && profile?.verification_status !== "verified") {
+        setActivePeers([]);
+        return;
+      }
       try {
         const rows = await apiJson<any[]>(isGuest ? "/public/peers?limit=20" : "/friends?limit=20");
         const list = rows.map((r: any) => r.peer ?? r).filter(Boolean);
@@ -106,11 +110,11 @@ export default function DesktopLayout({
       }
     };
     load();
-  }, [isGuest, profile?.id, session?.user?.id]);
+  }, [isGuest, profile?.id, profile?.verification_status, session?.user?.id]);
 
   // Load unread count for messages badge + Realtime sync
   useEffect(() => {
-    if (isGuest || !profile?.id) {
+    if (isGuest || !profile?.id || profile?.verification_status !== "verified") {
       setUnreadCount(0);
       return;
     }
@@ -156,7 +160,7 @@ export default function DesktopLayout({
       unsubUnread();
       unsubConv();
     };
-  }, [isGuest, profile?.id]);
+  }, [isGuest, profile?.id, profile?.verification_status]);
 
   // Get active tab index
   const seg = segments as string[];

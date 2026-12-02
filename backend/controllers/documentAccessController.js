@@ -59,13 +59,14 @@ const requestAccess = async (req, res, next) => {
     );
 
     const requesterName = req.profile?.full_name || req.profile?.username || "A classmate";
-    await notificationService.createNotifications({
-      recipientIds: [result.authorId],
-      actorId: req.user.id,
-      type: "document_access_request",
-      targetId: req.params.postId,
-      message: `${requesterName} requested full access to "${result.postTitle}"`,
-    }).catch(() => {});
+    await notificationService
+      .createNotifications([result.authorId], {
+        actorId: req.user.id,
+        type: "document_access_request",
+        targetId: req.params.postId,
+        message: `${requesterName} requested full access to "${result.postTitle}"`,
+      })
+      .catch(() => {});
 
     return res.status(201).json(result.request);
   } catch (err) {
@@ -106,16 +107,17 @@ const decideRequest = async (req, res, next) => {
       note: typeof note === "string" ? note.trim().slice(0, 300) : null,
     });
 
-    await notificationService.createNotifications({
-      recipientIds: [result.requesterId],
-      actorId: req.user.id,
-      type: decision === "approved" ? "document_access_approved" : "document_access_declined",
-      targetId: result.request.post_id,
-      message:
-        decision === "approved"
-          ? `Your access request for "${result.postTitle}" was approved.`
-          : `Your access request for "${result.postTitle}" was declined.`,
-    }).catch(() => {});
+    await notificationService
+      .createNotifications([result.requesterId], {
+        actorId: req.user.id,
+        type: decision === "approved" ? "document_access_approved" : "document_access_declined",
+        targetId: result.request.post_id,
+        message:
+          decision === "approved"
+            ? `Your access request for "${result.postTitle}" was approved.`
+            : `Your access request for "${result.postTitle}" was declined.`,
+      })
+      .catch(() => {});
 
     return res.json(result);
   } catch (err) {
@@ -126,13 +128,14 @@ const decideRequest = async (req, res, next) => {
 const revokeGrant = async (req, res, next) => {
   try {
     const result = await documentAccessModel.revokeGrant(req.params.id, req.user.id);
-    await notificationService.createNotifications({
-      recipientIds: [result.userId],
-      actorId: req.user.id,
-      type: "document_access_revoked",
-      targetId: result.grant.post_id,
-      message: `Your access to "${result.postTitle}" was revoked by the owner.`,
-    }).catch(() => {});
+    await notificationService
+      .createNotifications([result.userId], {
+        actorId: req.user.id,
+        type: "document_access_revoked",
+        targetId: result.grant.post_id,
+        message: `Your access to "${result.postTitle}" was revoked by the owner.`,
+      })
+      .catch(() => {});
     return res.json(result.grant);
   } catch (err) {
     return handleModelError(res, err, next);
