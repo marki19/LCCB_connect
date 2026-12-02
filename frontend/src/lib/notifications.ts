@@ -31,6 +31,8 @@ export function notificationLabel(type: string): string {
       return "Flagged comment";
     case "post_action":
       return "Moderation update";
+    case "thesis_review":
+      return "Faculty review";
     default:
       return "Notification";
   }

@@ -59,6 +59,14 @@ import EmptyState from "../../src/components/admin/EmptyState";
 import { PostImageGallery } from "../../src/components/PostImageGallery";
 import AttachmentStrip from "../../src/components/AttachmentStrip";
 import WebPreviewCarousel, { isPreviewableAttachment } from "../../src/components/WebPreviewCarousel";
+import FacultyFeedbackCard, { DepartmentEndorsementBadge } from "../../src/components/reviews/FacultyFeedbackCard";
+import ThesisReviewModal from "../../src/components/reviews/ThesisReviewModal";
+import {
+  getThesisReviews,
+  getThesisReviewSummary,
+  type ThesisReview,
+  type ThesisReviewSummary,
+} from "../../src/lib/thesisReviews";
 import RichText from "../../src/components/mentions/RichText";
 import MentionInput from "../../src/components/mentions/MentionInput";
 import type { MentionToken } from "../../src/lib/mentions";
@@ -136,6 +144,10 @@ export default function PostDetailScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [composerFocused, setComposerFocused] = useState(false);
   const [repostDialogOpen, setRepostDialogOpen] = useState(false);
+  const [thesisReviews, setThesisReviews] = useState<ThesisReview[]>([]);
+  const [thesisSummary, setThesisSummary] = useState<ThesisReviewSummary | null>(null);
+  const [canReviewThesis, setCanReviewThesis] = useState(false);
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
 
   const inputRef = useRef<any>(null);
   const scaleAnim = useMemo(() => new Animated.Value(1), []);
@@ -167,6 +179,8 @@ export default function PostDetailScreen() {
               },
               title: postData.title || "",
               description: postData.content || postData.description || "",
+              kind: postData.kind || null,
+              repository_type: postData.repository_type || null,
               type: postData.type || "text",
               tags: postData.technologies || postData.tags || [],
               previewUrl: postData.github_url || postData.preview_url,
@@ -228,6 +242,29 @@ export default function PostDetailScreen() {
 
     if (id) fetchDetails();
   }, [id]);
+
+  const loadThesisReviewData = async (postIdStr: string) => {
+    try {
+      const data = await getThesisReviews(postIdStr);
+      setThesisReviews(Array.isArray(data?.reviews) ? data.reviews : []);
+      setThesisSummary(data?.summary ?? null);
+      setCanReviewThesis(Boolean(data?.can_review));
+    } catch {
+      // Non-author / non-faculty viewers only see the institutional endorsement summary.
+      try {
+        const sum = await getThesisReviewSummary(postIdStr);
+        setThesisSummary(sum);
+      } catch {
+        // Ignore if unauthenticated / unavailable.
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (post?.id && post.kind === "repository" && post.repository_type === "thesis") {
+      void loadThesisReviewData(String(post.id));
+    }
+  }, [post?.id, post?.kind, post?.repository_type]);
 
   const handleToggleSave = async () => {
     if (isGuest || !profile?.id) {
@@ -683,6 +720,29 @@ export default function PostDetailScreen() {
           </View>
         ) : null}
 
+        {/* Institutional Department Endorsement + Faculty Feedback / Review Trigger */}
+        {(post.kind === "repository" && post.repository_type === "thesis") ? (
+          <View>
+            {thesisSummary?.endorsed ? (
+              <DepartmentEndorsementBadge departmentName={thesisSummary.department_name || post.author?.course} />
+            ) : null}
+
+            {(isOwner || canReviewThesis || profile?.role === "admin" || profile?.role === "superadmin" || thesisReviews.length > 0) ? (
+              <FacultyFeedbackCard reviews={thesisReviews} summary={thesisSummary} />
+            ) : null}
+
+            {canReviewThesis ? (
+              <View style={{ marginBottom: SPACE.x4 }}>
+                <Button
+                  label={thesisReviews.some((r) => r.reviewer_id === profile?.id) ? "Reviewed — edit" : "Review thesis"}
+                  variant="secondary"
+                  onPress={() => setReviewModalOpen(true)}
+                />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
         {/* Live Website / Web App & Previewable Document Carousel (mobile only; desktop renders in left theatre) */}
         {!isDesktop && (post.preview_metadata || post.previewUrl || post.live_url || (post.attachments && post.attachments.length > 0)) ? (
           <WebPreviewCarousel
@@ -1120,6 +1180,17 @@ export default function PostDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      {post?.id ? (
+        <ThesisReviewModal
+          visible={reviewModalOpen}
+          postId={String(post.id)}
+          postTitle={post.title}
+          existingReview={thesisReviews.find((r) => r.reviewer_id === profile?.id) ?? null}
+          onClose={() => setReviewModalOpen(false)}
+          onSaved={() => void loadThesisReviewData(String(post.id))}
+        />
+      ) : null}
     </>
   );
 

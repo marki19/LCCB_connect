@@ -92,6 +92,12 @@ export default function InlineDocumentViewer({
   const previewKeys = Array.isArray(attachment.preview_keys) ? attachment.preview_keys : [];
   const pageCount = attachment.page_count ?? (previewKeys.length > 0 ? previewKeys.length : null);
   const fullUrl = resolveFileUrl(attachment.url || attachment.storage_key) || "";
+  const viewerRole = String(profile?.role || "").toLowerCase();
+  const isFacultyOrAdmin =
+    viewerRole === "admin" ||
+    viewerRole === "superadmin" ||
+    (viewerRole === "faculty" && profile?.verification_status === "verified");
+  const hasFullAccess = isOwner || isFacultyOrAdmin;
 
   const handleMessageOwner = async () => {
     if (!profile?.id || profile?.role === "guest") {
@@ -176,7 +182,7 @@ export default function InlineDocumentViewer({
               </Text>
               <Text style={[styles.cardMeta, { color: colors.textTertiary }]}>
                 {sizeText ? `${sizeText} · ` : ""}
-                {isOwner ? "Your document" : "Tap to view or message owner"}
+                {hasFullAccess ? "Your document" : "Tap to view or message owner"}
               </Text>
             </View>
             <Eye size={16} color={colors.action} />
@@ -191,7 +197,7 @@ export default function InlineDocumentViewer({
               </Text>
               <Text style={[styles.cardMeta, { color: colors.textTertiary }]}>
                 {sizeText ? `${sizeText} · ` : ""}
-                {isOwner ? "Click to open full PDF" : "Pages 1–3 preview · Tap to read or message owner"}
+                {hasFullAccess ? "Click to open full PDF" : "Pages 1–3 preview · Tap to read or message owner"}
               </Text>
             </View>
             <Eye size={16} color={colors.action} />
@@ -245,7 +251,7 @@ export default function InlineDocumentViewer({
           </Text>
         </View>
 
-        {previewKeys.length > 0 && !isOwner && (
+        {previewKeys.length > 0 && !hasFullAccess && (
           <View style={styles.toolbarGroup}>
             <View style={styles.pagePill}>
               <Text style={styles.pagePillText}>
@@ -271,7 +277,7 @@ export default function InlineDocumentViewer({
           </View>
         )}
 
-        {isDesktop && !isOwner && authorId && (
+        {isDesktop && !hasFullAccess && authorId && (
           <View style={styles.toolbarGroup}>
             <TouchableOpacity
               onPress={handleMessageOwner}
@@ -284,7 +290,7 @@ export default function InlineDocumentViewer({
         )}
       </View>
 
-      {isOwner && fullUrl ? (
+      {hasFullAccess && fullUrl ? (
         isPdf ? (
           Platform.OS === "web" ? (
             <View style={{ width: "100%", height: viewerHeight, flex: mode === "fullscreen" ? 1 : undefined }}>
@@ -419,11 +425,13 @@ export default function InlineDocumentViewer({
               </View>
             )}
 
-            {!isOwner && authorId && (
+            {!hasFullAccess && authorId && (
               <View style={styles.canvasFooter}>
-                <Text style={styles.canvasFooterText}>
-                  Showing pages 1–3 clearly. Remaining pages are blurred — message {authorName || "the owner"} for the full copy.
-                </Text>
+                {previewKeys.length > 0 ? (
+                  <Text style={styles.canvasFooterText}>
+                    Showing pages 1–3 clearly. Remaining pages are blurred — message {authorName || "the owner"} for the full copy.
+                  </Text>
+                ) : null}
                 {!isDesktop && (
                   <TouchableOpacity
                     onPress={handleMessageOwner}

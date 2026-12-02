@@ -17,6 +17,7 @@ installConsoleRedactor();
 // Route modules
 const userRouter = require("./routes/userRouter");
 const postRouter = require("./routes/postRouter");
+const thesisReviewRouter = require("./routes/thesisReviewRouter");
 const moderationRouter = require("./routes/moderationRouter");
 const documentAccessRouter = require("./routes/documentAccessRouter");
 const publicRouter = require("./routes/publicRouter");
@@ -177,6 +178,14 @@ app.use(
   auth.requireActiveAccount,
   auth.requireContentAccess,
   postRouter
+);
+app.use(
+  "/api",
+  auth.requireAuth,
+  auth.loadProfile,
+  auth.requireActiveAccount,
+  auth.requireContentAccess,
+  thesisReviewRouter
 );
 app.use(
   "/api/reports",

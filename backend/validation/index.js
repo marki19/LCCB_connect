@@ -817,7 +817,38 @@ const validate = (schema) => (req, res, next) => {
     })
     .strict();
 
-  module.exports = {
+  const isoScoreSchema = z.number().int().min(1, "Score must be between 1 and 5").max(5, "Score must be between 1 and 5");
+
+const thesisReviewSubmitSchema = z
+  .object({
+    rating: isoScoreSchema.optional(),
+    functional_suitability: isoScoreSchema.optional(),
+    reliability: isoScoreSchema.optional(),
+    usability: isoScoreSchema.optional(),
+    security: isoScoreSchema.optional(),
+    maintainability: isoScoreSchema.optional(),
+    opinion: z
+      .string()
+      .trim()
+      .min(20, "Opinion must be at least 20 characters")
+      .max(2000, "Opinion must be at most 2000 characters"),
+    recommendations: z.string().trim().max(2000).optional().nullable(),
+    suggestions: z.string().trim().max(2000).optional().nullable(),
+    side_notes: z.string().trim().max(2000).optional().nullable(),
+  })
+  .strict()
+  .refine(
+    (v) =>
+      typeof v.rating === "number" ||
+      (typeof v.functional_suitability === "number" &&
+        typeof v.reliability === "number" &&
+        typeof v.usability === "number" &&
+        typeof v.security === "number" &&
+        typeof v.maintainability === "number"),
+    { message: "Please provide a rating between 1 and 5" }
+  );
+
+module.exports = {
   validate,
   attachmentSchema,
   createPostSchema,
@@ -868,4 +899,5 @@ const validate = (schema) => (req, res, next) => {
     createSnapSchema,
     snapReactionSchema,
     createSnapCommentSchema,
+    thesisReviewSubmitSchema,
   };

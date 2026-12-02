@@ -27,6 +27,7 @@ import {
   Users,
   MessageCircle,
   Bookmark,
+  BookOpen,
 } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useAuth } from "../contexts/AuthContext";
@@ -325,6 +326,13 @@ export default function SettingsSidebar(props: SettingsSidebarProps) {
             label="Profile"
             onPress={() => go(profile?.id ? `/profile/${profile.id}` : "/(tabs)/profile")}
           />
+          {profile?.role === "faculty" ? (
+            <MenuItem
+              icon={<BookOpen size={20} color={colors.brand} />}
+              label="Thesis review queue"
+              onPress={() => go("/reviews/queue")}
+            />
+          ) : null}
           <MenuItem
             icon={<Bookmark size={20} color={colors.brand} />}
             label="Saved posts"

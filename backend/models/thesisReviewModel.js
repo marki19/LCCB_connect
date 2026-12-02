@@ -16,19 +16,23 @@ async function getThesisForReview(postId) {
 async function upsertReview({
   postId,
   reviewerId,
+  rating: directRating,
   functionalSuitability,
   reliability,
   usability,
   security,
   maintainability,
   opinion,
+  recommendations = null,
+  suggestions = null,
+  sideNotes = null,
 }) {
-  const sum =
-    Number(functionalSuitability) +
-    Number(reliability) +
-    Number(usability) +
-    Number(security) +
-    Number(maintainability);
+  const fs = functionalSuitability ?? directRating;
+  const rel = reliability ?? directRating;
+  const usa = usability ?? directRating;
+  const sec = security ?? directRating;
+  const mnt = maintainability ?? directRating;
+  const sum = Number(fs) + Number(rel) + Number(usa) + Number(sec) + Number(mnt);
   const rating = Number((sum / 5).toFixed(2));
   const endorsed = rating >= 4;
 
@@ -36,9 +40,9 @@ async function upsertReview({
     `INSERT INTO public.thesis_reviews (
        post_id, reviewer_id,
        functional_suitability, reliability, usability, security, maintainability,
-       rating, endorsed, opinion
+       rating, endorsed, opinion, recommendations, suggestions, side_notes
      )
-     VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON CONFLICT (post_id, reviewer_id) DO UPDATE SET
        functional_suitability = EXCLUDED.functional_suitability,
        reliability            = EXCLUDED.reliability,
@@ -48,19 +52,25 @@ async function upsertReview({
        rating                 = EXCLUDED.rating,
        endorsed               = EXCLUDED.endorsed,
        opinion                = EXCLUDED.opinion,
+       recommendations        = EXCLUDED.recommendations,
+       suggestions            = EXCLUDED.suggestions,
+       side_notes             = EXCLUDED.side_notes,
        updated_at             = now()
      RETURNING *;`,
     [
       postId,
       reviewerId,
-      functionalSuitability,
-      reliability,
-      usability,
-      security,
-      maintainability,
+      fs,
+      rel,
+      usa,
+      sec,
+      mnt,
       rating,
       endorsed,
       opinion,
+      recommendations || null,
+      suggestions || null,
+      sideNotes || null,
     ]
   );
   return res.rows[0];
@@ -78,6 +88,7 @@ async function listReviewsForPost(postId, { viewerId, isAuthor = false, isAdmin 
     `SELECT r.id, r.post_id, r.reviewer_id,
             r.functional_suitability, r.reliability, r.usability, r.security, r.maintainability,
             r.rating::float8 AS rating, r.endorsed, r.opinion,
+            r.recommendations, r.suggestions, r.side_notes,
             r.created_at, r.updated_at,
             pr.full_name AS reviewer_name,
             pr.username AS reviewer_username,
@@ -129,15 +140,11 @@ async function listReviewQueue({ departmentId = null, reviewerId, limit = 25, cu
     `p.kind = 'repository'`,
     `p.repository_type = 'thesis'`,
     `p.author_id <> $1`,
-    `NOT EXISTS (
-       SELECT 1 FROM public.thesis_reviews r
-        WHERE r.post_id = p.id AND r.reviewer_id = $1
-     )`,
   ];
 
   if (departmentId) {
     params.push(departmentId);
-    conditions.push(`p.author_department_id = $${params.length}::uuid`);
+    conditions.push(`(p.author_department_id = $${params.length}::uuid OR p.author_department_id IS NULL)`);
   }
   if (cursor) {
     params.push(cursor);
@@ -150,12 +157,26 @@ async function listReviewQueue({ departmentId = null, reviewerId, limit = 25, cu
             p.created_at,
             pr.full_name AS author_name,
             pr.username AS author_username,
-            d.name AS department_name
+            d.name AS department_name,
+            r.id AS my_review_id,
+            r.functional_suitability AS my_functional_suitability,
+            r.reliability AS my_reliability,
+            r.usability AS my_usability,
+            r.security AS my_security,
+            r.maintainability AS my_maintainability,
+            r.rating::float8 AS my_rating,
+            r.endorsed AS my_endorsed,
+            r.opinion AS my_opinion,
+            r.recommendations AS my_recommendations,
+            r.suggestions AS my_suggestions,
+            r.side_notes AS my_side_notes,
+            r.updated_at AS my_reviewed_at
        FROM public.posts p
        LEFT JOIN public.profiles pr ON pr.id = p.author_id
        LEFT JOIN public.departments d ON d.id = p.author_department_id
+       LEFT JOIN public.thesis_reviews r ON r.post_id = p.id AND r.reviewer_id = $1
       WHERE ${conditions.join(" AND ")}
-      ORDER BY p.created_at DESC
+      ORDER BY (r.id IS NOT NULL) ASC, p.created_at DESC
       LIMIT $${params.length};`,
     params
   );
