@@ -19,6 +19,7 @@ import { fetchDepartments } from "../../src/lib/catalog";
 import type { Department } from "../../src/types";
 import { RADIUS, SPACE } from "../../src/lib/tokens";
 import { ListRowSkeleton } from "../../src/components/ui/SkeletonLoaders";
+import FilterDropdown from "../../src/components/ui/FilterDropdown";
 import ThesisRepositoryCard, { type ThesisRepositoryItem } from "../../src/components/ThesisRepositoryCard";
 
 const REPOSITORY_CATEGORIES = ["All", "Undergraduate Capstone", "Graduate Dissertation"] as const;
@@ -215,44 +216,14 @@ export default function RepositoriesScreen() {
           })}
 
           {departments.length > 0 && (
-            <TouchableOpacity
-              onPress={() => {
-                if (!selectedDeptId) {
-                  setSelectedDeptId(departments[0]?.id || null);
-                } else {
-                  const idx = departments.findIndex((d) => d.id === selectedDeptId);
-                  if (idx >= 0 && idx + 1 < departments.length) {
-                    setSelectedDeptId(departments[idx + 1].id);
-                  } else {
-                    setSelectedDeptId(null);
-                  }
-                }
-              }}
-              style={[
-                styles.filterPill,
-                {
-                  backgroundColor: selectedDeptId ? colors.brandSolid : colors.surfaceSunken,
-                  borderColor: selectedDeptId ? colors.brandSolid : colors.border,
-                },
-              ]}
-              accessibilityRole="button"
-            >
-              <Building2
-                size={14}
-                color={selectedDeptId ? "#FFFFFF" : colors.textSecondary}
-                style={{ marginRight: 5 }}
-              />
-              <Text
-                style={[
-                  styles.filterPillText,
-                  { color: selectedDeptId ? "#FFFFFF" : colors.textPrimary },
-                ]}
-              >
-                {selectedDeptId
-                  ? departments.find((d) => d.id === selectedDeptId)?.name || "Department"
-                  : "All Departments"}
-              </Text>
-            </TouchableOpacity>
+            <FilterDropdown
+              value={selectedDeptId}
+              options={departments.map((d) => ({ value: d.id, label: d.name }))}
+              onChange={setSelectedDeptId}
+              allLabel="All Departments"
+              renderIcon={(iconColor) => <Building2 size={14} color={iconColor} />}
+              accessibilityLabel="Filter by department"
+            />
           )}
         </ScrollView>
       </View>
