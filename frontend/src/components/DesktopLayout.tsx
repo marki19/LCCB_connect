@@ -83,6 +83,7 @@ export default function DesktopLayout({
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [activePeers, setActivePeers] = useState<any[]>([]);
+  const centerColumnRef = useRef<any>(null);
   const isGuest = profile?.role === "guest";
   const adminUser = isAdminRole(profile?.role);
   const departmentAdmin = isDepartmentAdminRole(profile?.role);
@@ -172,8 +173,6 @@ export default function DesktopLayout({
       </View>
     );
   }
-
-  const centerColumnRef = useRef<any>(null);
 
   const handleDesktopWheel = (e: any) => {
     if (Platform.OS !== "web" || !centerColumnRef.current) return;
