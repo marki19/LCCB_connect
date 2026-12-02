@@ -13,6 +13,7 @@ const requireModerator = [
 ];
 
 router.get("/queue", ...requireModerator, moderationController.getModerationQueue);
+router.get("/content", ...requireModerator, moderationController.getDepartmentContent);
 router.post("/posts/:id", ...requireModerator, moderationController.moderatePost);
 router.post("/comments/:id", ...requireModerator, moderationController.moderateComment);
 router.post("/theses/:id", ...requireModerator, moderationController.moderatePost); // Backwards-compatible alias for thesis posts

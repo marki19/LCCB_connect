@@ -47,7 +47,7 @@ type Props = {
     student_id: string;
     department_id: string | null;
     course_id: string | null;
-    year_level: string | null;
+    year_level?: string | null;
     birthdate: string;
     otp_code: string;
   }) => Promise<{ ok: boolean; error?: string; fields?: Record<string, string> }>;
@@ -283,7 +283,7 @@ export default function VerificationForm({
         student_id: form.student_id?.trim().toUpperCase() ?? "",
         department_id: form.department_id || null,
         course_id: form.course_id || null,
-        year_level: form.year_level?.trim() ?? "",
+        year_level: form.year_level?.trim() || undefined,
         birthdate: birthdateFormatted,
         otp_code: otp,
       };
@@ -768,14 +768,14 @@ export default function VerificationForm({
                 disabled={
                   !canEdit ||
                   submitting ||
-                  (!schoolAccount && (!otpSent || (form.otp_code?.trim()?.length ?? 0) !== 6))
+                  (!schoolAccount && (form.otp_code?.trim()?.length ?? 0) !== 6)
                 }
                 onPress={handleSubmit}
               />
             </View>
           </View>
 
-          {!schoolAccount && !otpSent && canEdit && (
+          {!schoolAccount && !otpSent && (form.otp_code?.trim()?.length ?? 0) !== 6 && canEdit && (
             <Text
               style={{
                 ...TYPE.caption,

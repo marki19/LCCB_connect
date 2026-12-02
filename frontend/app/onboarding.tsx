@@ -73,7 +73,7 @@ function OnboardingWrapper({ children, intensity = "medium" }: { children: React
 
 export default function OnboardingScreen() {
   const router = useRouter();
-  const { refreshProfile, profile } = useAuth();
+  const { refreshProfile, profile, signOut } = useAuth();
   const { colors } = useTheme();
   const { showToast } = useToast();
   const { width } = useWindowDimensions();
@@ -192,7 +192,7 @@ export default function OnboardingScreen() {
       student_id: string;
       department_id: string | null;
       course_id: string | null;
-      year_level: string | null;
+      year_level?: string | null;
       birthdate: string;
       otp_code: string;
     }) => {
@@ -372,18 +372,21 @@ export default function OnboardingScreen() {
                 ))}
               </View>
 
-              <View style={{ marginTop: SPACE.x6 }}>
+              <View style={{ marginTop: SPACE.x6, gap: SPACE.x2 }}>
                 <Button
-                  label="Back to app"
-                  variant="secondary"
+                  label="Refresh status"
+                  variant="primary"
                   fullWidth
                   onPress={() => {
-                    if (router.canGoBack()) {
-                      router.back();
-                    } else {
-                      router.replace("/(tabs)/");
-                    }
+                    void loadMine(previewRole);
+                    void refreshProfile();
                   }}
+                />
+                <Button
+                  label="Sign out"
+                  variant="secondary"
+                  fullWidth
+                  onPress={() => void signOut()}
                 />
               </View>
             </Card>

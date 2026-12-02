@@ -2,6 +2,7 @@ const postModel = require("../models/postModel");
 const messageModel = require("../models/messageModel");
 const reportModel = require("../models/reportModel");
 const notificationModel = require("../models/notificationModel");
+const adminModel = require("../models/adminModel");
 const notificationService = require("../services/notificationService");
 const auditService = require("../services/auditService");
 const { ACTIONS } = auditService;
@@ -104,6 +105,58 @@ const getModerationQueue = async (req, res, next) => {
       messageReports,
       contentReports,
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * GET /api/moderation/content — department-scoped content monitor so
+ * department admins can monitor all student posts in their department
+ * (approved, flagged, and hidden) without blocking students from posting.
+ */
+const getDepartmentContent = async (req, res, next) => {
+  try {
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const ALLOWED_TYPES = ["post", "comment", "thesis", "all"];
+    const ALLOWED_STATUSES = ["approved", "flagged", "hidden", "all"];
+
+    const type = req.query.type ? String(req.query.type) : "post";
+    if (!ALLOWED_TYPES.includes(type)) {
+      return res.status(400).json({ error: "Unknown content type" });
+    }
+    const status = req.query.status ? String(req.query.status) : "all";
+    if (!ALLOWED_STATUSES.includes(status)) {
+      return res.status(400).json({ error: "Unknown status" });
+    }
+
+    let departmentId = null;
+    if (isSuperAdmin(req) || isAdmin(req)) {
+      const q = req.query.department_id;
+      departmentId = typeof q === "string" && UUID_RE.test(q.trim()) ? q.trim() : null;
+    } else if (isDepartmentAdmin(req)) {
+      departmentId = req.profile?.department_id || null;
+      if (!departmentId) {
+        return res.status(403).json({
+          error: "Forbidden: department admin has no department assigned",
+        });
+      }
+    } else {
+      return res.status(403).json({ error: "Forbidden: insufficient moderation permissions" });
+    }
+
+    const rawLimit = parseInt(req.query.limit || "25", 10);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 25;
+
+    const result = await adminModel.listContent({
+      type,
+      status,
+      q: req.query.q ? String(req.query.q).trim().slice(0, 200) : null,
+      departmentId,
+      limit,
+      cursor: req.query.cursor ? String(req.query.cursor) : null,
+    });
+    res.json(result);
   } catch (err) {
     next(err);
   }
@@ -471,6 +524,7 @@ const markAllNotificationsRead = async (req, res, next) => {
 
 module.exports = {
   getModerationQueue,
+  getDepartmentContent,
   moderatePost,
   moderateComment,
   moderateThesis,

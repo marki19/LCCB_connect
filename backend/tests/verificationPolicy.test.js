@@ -90,15 +90,16 @@ describe("approval matrix", () => {
     assert.equal(review("superadmin", "alumni", { requestDept: DEPT_B }), true);
   });
 
-  it("a superadmin does not decide student or faculty requests", () => {
-    for (const role of ["faculty", "student"]) {
-      assert.equal(review("superadmin", role), false, role);
-    }
+  it("a superadmin does not decide student requests without escalation, but decides faculty requests", () => {
+    assert.equal(review("superadmin", "student"), false);
+    assert.equal(review("superadmin", "faculty"), true);
   });
 
-  it("an admin decides department-admin and alumni requests, in any department", () => {
+  it("an admin decides department-admin, faculty, and alumni requests, in any department", () => {
     assert.equal(review("admin", "departmentAdmin"), true);
     assert.equal(review("admin", "departmentAdmin", { requestDept: DEPT_B }), true);
+    assert.equal(review("admin", "faculty"), true);
+    assert.equal(review("admin", "faculty", { requestDept: DEPT_B }), true);
     assert.equal(review("admin", "alumni"), true);
     assert.equal(review("admin", "alumni", { requestDept: null }), true);
   });
@@ -144,13 +145,13 @@ describe("approval matrix", () => {
 });
 
 describe("reviewer fan-out", () => {
-  it("student and faculty requests go to their department admins only", () => {
+  it("student requests go to their department admins only; faculty requests also notify campus admins", () => {
     assert.deepEqual(policy.reviewersForRequest("student"), {
       campusRoles: [],
       departmentRoles: ["departmentAdmin"],
     });
     assert.deepEqual(policy.reviewersForRequest("faculty"), {
-      campusRoles: [],
+      campusRoles: ["superadmin", "admin"],
       departmentRoles: ["departmentAdmin"],
     });
   });
@@ -347,12 +348,12 @@ describe("stranded requests climb to campus reviewers", () => {
 
   it("a campus admin decides an escalated student request", () => {
     assert.equal(review("admin", "student", { requestEscalated: true }), true);
-    assert.equal(review("superadmin", "faculty", { requestEscalated: true }), true);
+    assert.equal(review("superadmin", "student", { requestEscalated: true }), true);
   });
 
-  it("a campus admin decides nothing that was not escalated", () => {
+  it("a campus admin does not decide an unescalated student request", () => {
     assert.equal(review("admin", "student"), false);
-    assert.equal(review("superadmin", "faculty"), false);
+    assert.equal(review("superadmin", "student"), false);
   });
 
   it("escalation does not widen a department admin", () => {

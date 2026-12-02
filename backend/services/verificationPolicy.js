@@ -114,10 +114,10 @@ function resolveRequestRole(profileRole, requestedRole) {
 /**
  * Who reviews whom.
  *
- *   superadmin        never verifies; reviews admin, department-admin, and alumni requests
- *   admin             reviewed by superadmins
+ *   superadmin        never verifies; reviews admin, department-admin, faculty, and alumni requests
+ *   admin             reviewed by superadmins; reviews department-admin, faculty, and alumni requests
  *   departmentAdmin   reviewed by superadmins and admins
- *   faculty           reviewed by department admins, own department only
+ *   faculty           reviewed by department admins (own department), admins, and superadmins
  *   student           reviewed by department admins, own department only
  *   alumni            reviewed by admins and superadmins, campus-wide
  *
@@ -133,11 +133,11 @@ function resolveRequestRole(profileRole, requestedRole) {
  */
 const REVIEWER_SCOPE = {
   [ROLES.SUPER_ADMIN]: {
-    roles: [ROLES.ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.ALUMNI],
+    roles: [ROLES.ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.FACULTY, ROLES.ALUMNI],
     byDepartment: false,
   },
   [ROLES.ADMIN]: {
-    roles: [ROLES.DEPARTMENT_ADMIN, ROLES.ALUMNI],
+    roles: [ROLES.DEPARTMENT_ADMIN, ROLES.FACULTY, ROLES.ALUMNI],
     byDepartment: false,
   },
   [ROLES.DEPARTMENT_ADMIN]: {

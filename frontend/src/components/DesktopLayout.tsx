@@ -83,6 +83,7 @@ export default function DesktopLayout({
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [activePeers, setActivePeers] = useState<any[]>([]);
+  const centerColumnRef = useRef<any>(null);
   const isGuest = profile?.role === "guest";
   const adminUser = isAdminRole(profile?.role);
   const departmentAdmin = isDepartmentAdminRole(profile?.role);
@@ -92,6 +93,10 @@ export default function DesktopLayout({
   useEffect(() => {
     const load = async () => {
       if (!session?.user?.id) return;
+      if (!isGuest && profile?.verification_status !== "verified") {
+        setActivePeers([]);
+        return;
+      }
       try {
         const rows = await apiJson<any[]>(isGuest ? "/public/peers?limit=20" : "/friends?limit=20");
         const list = rows.map((r: any) => r.peer ?? r).filter(Boolean);
@@ -105,11 +110,11 @@ export default function DesktopLayout({
       }
     };
     load();
-  }, [isGuest, profile?.id, session?.user?.id]);
+  }, [isGuest, profile?.id, profile?.verification_status, session?.user?.id]);
 
   // Load unread count for messages badge + Realtime sync
   useEffect(() => {
-    if (isGuest || !profile?.id) {
+    if (isGuest || !profile?.id || profile?.verification_status !== "verified") {
       setUnreadCount(0);
       return;
     }
@@ -155,7 +160,7 @@ export default function DesktopLayout({
       unsubUnread();
       unsubConv();
     };
-  }, [isGuest, profile?.id]);
+  }, [isGuest, profile?.id, profile?.verification_status]);
 
   // Get active tab index
   const seg = segments as string[];
@@ -172,8 +177,6 @@ export default function DesktopLayout({
       </View>
     );
   }
-
-  const centerColumnRef = useRef<any>(null);
 
   const handleDesktopWheel = (e: any) => {
     if (Platform.OS !== "web" || !centerColumnRef.current) return;

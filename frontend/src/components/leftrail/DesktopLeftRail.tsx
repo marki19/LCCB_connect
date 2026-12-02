@@ -14,6 +14,7 @@ import {
   Bell,
   Bookmark,
   Building2,
+  ClipboardCheck,
 } from "lucide-react-native";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotifications } from "../../contexts/NotificationsContext";
@@ -226,6 +227,23 @@ export default function DesktopLeftRail() {
               {profile?.department_name || "Campus Community"}
             </Text>
           </Pressable>
+
+          {/* Faculty Thesis Review Queue */}
+          {(profile?.role === "faculty" || profile?.role === "admin" || profile?.role === "superadmin") ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Thesis review queue"
+              onPress={() => router.push("/reviews/queue" as any)}
+              style={itemRowStyle(seg[0] === "reviews")}
+            >
+              <View style={[styles.iconCircle, { backgroundColor: "rgba(16, 185, 129, 0.15)" }]}>
+                <ClipboardCheck size={20} color="#10B981" />
+              </View>
+              <Text style={[styles.itemLabel, { color: colors.textPrimary }]} numberOfLines={1}>
+                Thesis Review Queue
+              </Text>
+            </Pressable>
+          ) : null}
 
           {/* Saved Posts */}
           <Pressable
