@@ -491,10 +491,10 @@ export default function HomeScreen() {
           <FlatList
             ref={flatListRef}
             data={posts}
-            keyExtractor={(item, idx) =>
-              item.kind === "repost" && (item.repost as any)?.id
-                ? `repost-${(item.repost as any).id}`
-                : `post-${item.id}-${idx}`
+            keyExtractor={(item) =>
+              item.kind === "repost" && item.repost?.id
+                ? `repost:${item.repost.id}`
+                : `post:${item.id}`
             }
             removeClippedSubviews={Platform.OS === "android"}
             initialNumToRender={5}
